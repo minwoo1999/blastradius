@@ -10,3 +10,14 @@
 - `--format sarif` for GitHub code scanning; action input `sarif` and output `sarif-path`.
 - Several Terraform/OpenTofu plans in one run (files or directories, e.g. Terragrunt run-all), with per-stack summary.
 - `--quiet` prints nothing when there are no findings.
+- `--no-config` skips `./.blastradius.yml`; the GitHub Action now uses it unless the `config` input is set.
+
+### Fixed
+
+- Secret redaction: replacement evidence (Terraform `replace_paths`, CloudFormation recreation details) printed before/after values of any attribute, so credentials in attributes such as `connection_url` or `settings[0].env.X` reached PR comments. Values are now shown only for identifier-like attributes and only when they do not look like a URL, connection string, token or key. The secret-name pattern also covers `url`, `uri`, `dsn`, `connection`, `auth`, `cookie`, `session`, `bearer`, `cert`, `private`, `env`/`environment` and more; a value marked sensitive on one side is redacted on both.
+- False positives: `TF010` no longer reports openings already covered before the change (narrowing a rule, split or merged port ranges, broader protocols).
+- False negatives: `TF010` covers AWS network ACLs (one level lower than security groups); `TF011` scans `aws_iam_role` inline policies, flags `PowerUserAccess`, and reports a policy that is unknown until apply as info; `TF001` covers deposed objects, Azure resource groups, GCP projects, CloudFormation stacks, Helm releases, Lightsail databases and S3 objects; `TF002` covers load balancer `enable_deletion_protection`; `TF012` fires when a public access block is created with every setting off.
+- Exit codes: an unexpected error or invalid YAML exits `2` with a one-line message instead of a traceback with exit `1` (which looked like "risk found"). Malformed plan entries are skipped instead of crashing.
+- Config safety: the GitHub Action no longer reads `.blastradius.yml` from the pull request under review (a PR could silence its own findings). Config values are type-checked (`ignore` must be a list, severities must be names), invalid YAML names the file, and `[0]` / `["key"]` in ignore patterns match literally.
+- Markdown injection: backticks, links and HTML in resource addresses, policy Sids, titles, evidence and the AI summary are neutralized in PR comments.
+- `--explain`: findings are sent as delimited, untrusted data the model is told not to follow, and redirects to another host are refused so the API key stays with the configured endpoint.

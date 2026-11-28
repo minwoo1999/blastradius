@@ -13,7 +13,7 @@ from typing import Any
 
 from ..model import Finding, Severity
 from .plan import PlannedChange
-from .values import MISSING, truncate
+from .values import MISSING, render_path, safe_label, truncate
 
 # type -> policy document attributes. Policies with a Principal are resource or trust policies.
 POLICY_ATTRIBUTES: dict[str, tuple[str, ...]] = {
@@ -44,8 +44,28 @@ POLICY_ATTACHMENTS: dict[str, str] = {
     "aws_iam_policy_attachment": "policy_arn",
     "aws_ssoadmin_managed_policy_attachment": "managed_policy_arn",
 }
-# Managed policies that amount to full control of the account.
-ADMIN_POLICIES = frozenset({"AdministratorAccess", "IAMFullAccess"})
+# Managed policies that amount to (nearly) full control of the account.
+ADMIN_POLICIES = frozenset({"AdministratorAccess", "IAMFullAccess", "PowerUserAccess"})
+
+
+def admin_policy_detail(name: str) -> str:
+    if name == "PowerUserAccess":
+        return ("PowerUserAccess gives the principal full access to every AWS service except IAM and "
+                "Organizations management, including all data in the account.")
+    return (f"{name} gives the principal full control over the account (directly or by letting it grant "
+            "itself any permission).")
+
+
+# Policy attributes that are the point of the resource. When one of them is unknown at plan time the
+# rule says so (INFO) instead of staying silent. Optional computed policy attributes on buckets,
+# queues, topics and so on are unknown on every create and are skipped.
+REQUIRED_POLICY_ATTRIBUTES = frozenset({
+    ("aws_iam_policy", "policy"), ("aws_iam_role_policy", "policy"), ("aws_iam_user_policy", "policy"),
+    ("aws_iam_group_policy", "policy"), ("aws_iam_role", "assume_role_policy"),
+    ("aws_s3_bucket_policy", "policy"), ("aws_sqs_queue_policy", "policy"), ("aws_sns_topic_policy", "policy"),
+    ("aws_ecr_repository_policy", "policy"), ("aws_secretsmanager_secret_policy", "policy"),
+    ("aws_opensearch_domain_policy", "access_policies"),
+})
 
 GCP_PRIMITIVE_ROLES = frozenset({"roles/owner", "roles/editor"})
 GCP_PUBLIC_MEMBERS = frozenset({"allUsers", "allAuthenticatedUsers"})
@@ -128,18 +148,32 @@ def _judge(stmt: dict) -> tuple[Severity, str] | None:
     return None
 
 
+def _document_paths(ch: PlannedChange, side: str) -> list[tuple]:
+    """Paths of every policy document on one side: the type's attributes plus aws_iam_role inline policies."""
+    paths: list[tuple] = [(attr,) for attr in POLICY_ATTRIBUTES[ch.type]]
+    if ch.type == "aws_iam_role":
+        inline = ch.value(side, ("inline_policy",))
+        if isinstance(inline, list):
+            paths += [("inline_policy", i, "policy") for i in range(len(inline))]
+    return paths
+
+
 def _policy_findings(ch: PlannedChange) -> list[Finding]:
     results: list[tuple[Severity, str]] = []
+    unknown: list[str] = []
     trust = ch.type == "aws_iam_role"
-    for attr in POLICY_ATTRIBUTES[ch.type]:
-        path = (attr,)
+    before_keys: set[str] = set()
+    if ch.action != "create":
+        for path in _document_paths(ch, "before"):
+            before_keys |= {_key(s) for s in _statements(_load_policy(ch.value("before", path)))}
+    for path in _document_paths(ch, "after"):
+        label = render_path(path)
         if ch.unknown(path):
+            if (ch.type, path[0]) in REQUIRED_POLICY_ATTRIBUTES or path[0] == "inline_policy":
+                unknown.append(label)
             continue  # the document is only known at apply time
-        after = _statements(_load_policy(ch.value("after", path)))
-        before_keys = {_key(s) for s in _statements(_load_policy(ch.value("before", path)))} \
-            if ch.action != "create" else set()
         hidden = ch.sensitive("after", path)
-        for stmt in after:
+        for stmt in _statements(_load_policy(ch.value("after", path))):
             if _key(stmt) in before_keys:
                 continue
             verdict = _judge(stmt)
@@ -147,22 +181,34 @@ def _policy_findings(ch: PlannedChange) -> list[Finding]:
                 continue
             severity, what = verdict
             sid = stmt.get("Sid")
-            label = f" {truncate(str(sid), 40)}" if isinstance(sid, str) and sid and not hidden else ""
-            results.append((severity, f"{attr} statement{label}: " + ("(sensitive)" if hidden else what)))
-    if not results:
-        return []
-    severity = max(s for s, _ in results)
-    if trust and any("Principal" in e for _, e in results):
-        title = "Role can be assumed by any AWS principal"
-    elif any("Principal" in e for _, e in results):
-        title = "Resource policy grants access to everyone"
-    elif severity is Severity.CRITICAL:
-        title = "IAM policy grants administrator-level access"
-    else:
-        title = "IAM policy grants wildcard permissions"
-    return [Finding(rule_id="TF011", severity=severity, category="security", address=ch.address, title=title,
-                    detail="A new policy statement widens access far beyond what a single workload needs.",
-                    evidence=[e for _, e in results], remediation=_REMEDIATION)]
+            sid_label = f" {safe_label(sid)}" if isinstance(sid, str) and safe_label(sid) and not hidden else ""
+            results.append((severity, f"{label} statement{sid_label}: " + ("(sensitive)" if hidden else what)))
+    findings: list[Finding] = []
+    if results:
+        severity = max(s for s, _ in results)
+        principal = any("Principal" in e for _, e in results)
+        if trust and principal:
+            title = "Role can be assumed by any AWS principal"
+        elif principal:
+            title = "Resource policy grants access to everyone"
+        elif severity is Severity.CRITICAL:
+            title = "IAM policy grants administrator-level access"
+        else:
+            title = "IAM policy grants wildcard permissions"
+        findings.append(Finding(rule_id="TF011", severity=severity, category="security", address=ch.address,
+                                title=title,
+                                detail="A new policy statement widens access far beyond what a single workload needs.",
+                                evidence=[e for _, e in results], remediation=_REMEDIATION))
+    if unknown:
+        findings.append(Finding(
+            rule_id="TF011", severity=Severity.INFO, category="security", address=ch.address,
+            title="Policy cannot be analyzed until apply",
+            detail="The policy document depends on values that are only known at apply time, so it was not "
+                   "checked for wildcard or public access.",
+            evidence=[f"{label}: (known after apply)" for label in unknown],
+            remediation="Review the rendered policy in the plan output, or build it from values known at plan "
+                        "time (for example aws_iam_policy_document with static inputs)."))
+    return findings
 
 
 def _attachment_findings(ch: PlannedChange) -> list[Finding]:
@@ -178,8 +224,7 @@ def _attachment_findings(ch: PlannedChange) -> list[Finding]:
         return []
     return [Finding(rule_id="TF011", severity=Severity.HIGH, category="security", address=ch.address,
                     title=f"{name} policy attached",
-                    detail=f"{name} gives the principal full control over the account (directly or by "
-                           "letting it grant itself any permission).",
+                    detail=admin_policy_detail(name),
                     evidence=[f"{path[0]}: policy/{name}"],
                     remediation="Attach a policy scoped to what the principal needs; keep admin access for "
                                 "break-glass roles behind MFA.")]
@@ -196,7 +241,7 @@ def _role_managed_arns(ch: PlannedChange) -> list[Finding]:
         return []
     return [Finding(rule_id="TF011", severity=Severity.HIGH, category="security", address=ch.address,
                     title=f"{names[0]} policy attached",
-                    detail="The role gets full control over the account.",
+                    detail=admin_policy_detail(names[0]),
                     evidence=[f"managed_policy_arns: + policy/{n}" for n in names], remediation=_REMEDIATION)]
 
 

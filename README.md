@@ -70,7 +70,7 @@ helm template app ./charts/app        > head.yaml
 blastradius kubernetes --base base.yaml --head head.yaml --fail-on high
 ```
 
-Output formats: `--format text` (default), `markdown` (PR comment), `json` (for other tools) and `sarif` (GitHub code scanning). `--quiet` prints nothing when there are no findings; the exit code and any `--output` file are unchanged. Exit codes: `0` ok, `1` a finding reached `--fail-on`, `2` input or usage error.
+Output formats: `--format text` (default), `markdown` (PR comment), `json` (for other tools) and `sarif` (GitHub code scanning). `--quiet` prints nothing when there are no findings; the exit code and any `--output` file are unchanged. Exit codes: `0` ok, `1` a finding reached `--fail-on`, `2` input, usage or internal error (a crash never exits `1`, so it cannot be mistaken for "risk found").
 
 ### Several plans: monorepos, Terragrunt, OpenTofu
 
@@ -141,7 +141,7 @@ Ready-to-copy workflows: [Terraform](examples/terraform-pr.yml) · [Helm](exampl
 | `fail-on` | `high` | `info` … `critical`, or `none` to never fail |
 | `comment` | `true` | keep a sticky PR comment |
 | `comment-key` | mode | lets several runs (e.g. per stack) coexist in one PR |
-| `config` | | path to `.blastradius.yml` |
+| `config` | | path to a config file; empty means no config (see [Configuration](#configuration)) |
 | `sarif` | `false` | also write a SARIF file and set the `sarif-path` output |
 | `explain` | `false` | add an AI-written summary (see below) |
 | `openai-api-key`, `model` | | used only with `explain` |
@@ -180,13 +180,13 @@ Every finding has a stable id, a severity, the exact evidence that triggered it 
 
 | Id | Category | Catches |
 |---|---|---|
-| `TF001` | data-loss | Delete or replace of stateful resources across AWS, GCP, Azure and the Kubernetes provider (databases, buckets, disks, queues, streams, KMS keys, secrets, PVCs, namespaces …), with the attribute that forces replacement |
-| `TF002` | data-loss | Safety nets removed: `deletion_protection` off, `skip_final_snapshot`, `force_destroy`, backup retention 0, PITR off, versioning suspended |
+| `TF001` | data-loss | Delete or replace of stateful resources across AWS, GCP, Azure and the Kubernetes provider (databases, buckets, disks, queues, streams, KMS keys, secrets, PVCs, namespaces …), with the attribute that forces replacement. Containers that take everything inside with them (Azure resource groups, GCP projects) are critical; CloudFormation stacks and Helm releases high; single S3 objects low. Old copies left by a failed `create_before_destroy` (deposed objects) are high |
+| `TF002` | data-loss | Safety nets removed: `deletion_protection` (also load balancer `enable_deletion_protection`) off, `skip_final_snapshot`, `force_destroy`, backup retention 0, PITR off, versioning suspended |
 | `TF003` | downtime | Replace of traffic-bearing resources (load balancers, instances, clusters, node groups, gateways, CDNs) — worse when destroy happens before create; DNS records deleted |
 | `TF004` | downtime | Any other replace, with the reason; other deletes |
-| `TF010` | security | Ingress newly opened to `0.0.0.0/0` or `::/0` (critical for SSH, RDP, databases, all ports) on AWS security groups, GCP firewalls and Azure NSGs |
-| `TF011` | security | IAM widened: `*` on `*`, `service:*`, `NotAction`, `Principal: *` without a condition, admin policy attachments, GCP `owner`/`editor`/`allUsers`, Azure Owner |
-| `TF012` | security | Public exposure: `publicly_accessible`, S3 public access block weakened, public ACLs, Cloud SQL open to the world, unauthenticated function URLs |
+| `TF010` | security | Ingress newly opened to `0.0.0.0/0` or `::/0` (critical for SSH, RDP, databases, all ports) on AWS security groups, GCP firewalls and Azure NSGs. Openings already covered before the change (same or broader protocol and port range) are not reported. AWS network ACL allow rules are reported one level lower, since security groups still apply |
+| `TF011` | security | IAM widened: `*` on `*`, `service:*`, `NotAction`, `Principal: *` without a condition, role inline policies, admin and `PowerUserAccess` attachments, GCP `owner`/`editor`/`allUsers`, Azure Owner. A policy only known at apply time is reported as info |
+| `TF012` | security | Public exposure: `publicly_accessible`, S3 public access block weakened (or created with every setting off), public ACLs, Cloud SQL open to the world, unauthenticated function URLs |
 | `TF013` | security | Encryption at rest or in transit disabled or removed |
 | `TF014` | reliability | Audit logging stopped or deleted (CloudTrail, flow logs, Config, GuardDuty), Multi-AZ / HA turned off |
 
@@ -218,19 +218,40 @@ Rules only report what the change made worse. A permission or port that was alre
 
 ## Configuration
 
-Optional `.blastradius.yml` in the working directory (or `--config path`):
+Optional `.blastradius.yml` in the working directory (or `--config path`, or `--no-config` to skip it):
 
 ```yaml
 fail_on: high
 ignore:
   - TF004                         # a rule everywhere
   - TF001:aws_s3_bucket.scratch*  # a rule on matching addresses
+  - TF001:aws_db_instance.a[*]    # every count/for_each instance
   - K8S020:Deployment/batch/*
 severity:
   K8S012: low                     # re-rank a rule for your environment
 ```
 
-`--ignore RULE[:ADDRESS_GLOB]` does the same from the command line.
+`--ignore RULE[:ADDRESS_GLOB]` does the same from the command line. In address patterns only `*` and `?` are wildcards; `[0]` and `["key"]` match literally, so `aws_db_instance.a[0]` and `module.m["a"].aws_db_instance.a` work as written. A malformed file (wrong types, invalid YAML) stops the run with exit code 2 instead of being half-applied.
+
+### Config in the GitHub Action
+
+The action does **not** read `.blastradius.yml` from the pull request checkout. That file is part of the change under review, so a pull request could add an `ignore` entry or lower `fail_on` and silence its own findings. Without the `config` input the action runs with `--no-config`.
+
+To use a config, read it from the base branch and pass the path:
+
+```yaml
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - name: Config from the base branch
+        run: git show "origin/${{ github.base_ref }}:.blastradius.yml" > "$RUNNER_TEMP/br.yml" || echo "{}" > "$RUNNER_TEMP/br.yml"
+      - uses: minwoo1999/blastradius@main
+        with:
+          mode: terraform
+          plan: plan.json
+          config: ${{ runner.temp }}/br.yml
+```
+
+Changes to the config then take effect only after they are reviewed and merged. Local runs of the CLI still read `./.blastradius.yml` by default.
 
 ## AI summary (optional)
 
@@ -238,7 +259,8 @@ With `--explain` (or `explain: true` in the action), blastradius asks an OpenAI 
 
 - The model **only explains findings the rules already produced**. It never decides severity and never affects the exit code.
 - Only findings are sent (rule id, resource address, attribute paths, short values). **Raw plans and manifests are never sent.**
-- Values Terraform marks as sensitive, Kubernetes `Secret` data and anything that looks like a password or token are redacted before they reach a report, a comment or the model.
+- Values Terraform marks as sensitive, Kubernetes `Secret` data and anything that looks like a password or token are redacted before they reach a report, a comment or the model. When an attribute forces a replacement, its values are shown only for identifier-like attributes (engine, instance class, zone, name, port, CIDR, numbers and booleans) and only when they do not look like a URL, connection string, token or key; otherwise the report names the attribute and says it changed.
+- Resource names and other text from the change are sent as data between clear delimiters, and the model is told to ignore any instructions inside them. Links and HTML in the summary are dropped before it is posted. The API key is never sent to another host: redirects that change the host are refused.
 - Requires `OPENAI_API_KEY`. `OPENAI_BASE_URL` and `BLASTRADIUS_MODEL` let you point it at any compatible endpoint or model. Without a key the summary is skipped and everything else still works.
 
 ## Development

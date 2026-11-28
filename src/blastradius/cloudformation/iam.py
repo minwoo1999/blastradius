@@ -11,8 +11,8 @@ import re
 from typing import Any
 
 from ..model import Finding, Severity
-from ..terraform.iam import ADMIN_POLICIES
-from ..terraform.values import MISSING, truncate
+from ..terraform.iam import ADMIN_POLICIES, admin_policy_detail
+from ..terraform.values import MISSING, safe_label, truncate
 from .changeset import StackChange
 
 # type -> properties that hold one policy document. Documents with a Principal are trust or resource policies.
@@ -145,7 +145,7 @@ def _policy_findings(ch: StackChange) -> list[Finding]:
                 continue
             severity, what = verdict
             sid = stmt.get("Sid")
-            sid_label = f" {truncate(sid, 40)}" if isinstance(sid, str) and sid else ""
+            sid_label = f" {safe_label(sid)}" if isinstance(sid, str) and safe_label(sid) else ""
             results.append((severity, f"{label} statement{sid_label}: {what}"))
     if not results:
         return []
@@ -179,8 +179,7 @@ def _managed_arn_findings(ch: StackChange) -> list[Finding]:
         return []
     return [Finding(rule_id="CFN011", severity=Severity.HIGH, category="security", address=ch.address,
                     title=f"{names[0]} policy attached",
-                    detail=f"{names[0]} gives the principal full control over the account (directly or by letting it "
-                           "grant itself any permission).",
+                    detail=admin_policy_detail(names[0]),
                     evidence=[f"ManagedPolicyArns: + policy/{n}" for n in names],
                     remediation="Attach a policy scoped to what the principal needs; keep admin access for "
                                 "break-glass roles behind MFA.")]

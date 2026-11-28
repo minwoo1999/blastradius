@@ -34,11 +34,30 @@ def _internal(svc: dict | None) -> list[str]:
     return hits
 
 
+def _ranges(svc: dict | None) -> list[str]:
+    value = get(svc, "spec.loadBalancerSourceRanges")
+    return [str(r) for r in value if isinstance(r, (str, int))] if isinstance(value, list) else []
+
+
 def _service_type(ctx: Context) -> Iterator[Finding]:
     for pair in ctx.in_head("Service"):
         new = get(pair.head, "spec.type", "ClusterIP")
         old = get(pair.base, "spec.type", "ClusterIP") if pair.base is not None else ABSENT
         if new not in EXPOSED_TYPES or old == new or (old == "LoadBalancer"):
+            continue
+        internal = _internal(pair.head) if new == "LoadBalancer" else []
+        if internal:
+            yield finding(
+                RULE_ID, Severity.LOW, CATEGORY, pair.address,
+                "Service is now exposed through an internal load balancer",
+                detail="The cloud provider creates a load balancer on private addresses only, reachable from the "
+                       "VPC / virtual network and anything peered or connected to it, not from the internet.",
+                evidence=[describe("spec.type", old, new)]
+                + [describe(f"metadata.annotations[{k}]", ABSENT, get(pair.head, ("metadata", "annotations", k)))
+                   for k in internal],
+                remediation="Confirm which networks are connected to the VPC; restrict further with "
+                            "loadBalancerSourceRanges if only some clients need access.",
+            )
             continue
         reach = "outside the cluster through a cloud load balancer" if new == "LoadBalancer" else \
             "on a port of every node"
@@ -56,8 +75,8 @@ def _load_balancer_reach(ctx: Context) -> Iterator[Finding]:
     for pair in ctx.updated("Service"):
         if get(pair.head, "spec.type") != "LoadBalancer" or get(pair.base, "spec.type") != "LoadBalancer":
             continue
-        old_ranges = list(get(pair.base, "spec.loadBalancerSourceRanges") or [])
-        new_ranges = list(get(pair.head, "spec.loadBalancerSourceRanges") or [])
+        old_ranges = _ranges(pair.base)
+        new_ranges = _ranges(pair.head)
         opened = sorted(set(new_ranges) & OPEN_RANGES - set(old_ranges))
         if (old_ranges and not new_ranges) or opened:
             yield finding(

@@ -8,7 +8,7 @@ from typing import Any
 from ...model import Finding, Severity
 from ..objects import ObjectKey
 from ..paths import ABSENT, describe, get, short
-from ..podspec import WORKLOAD_KINDS, containers, pod_labels
+from ..podspec import containers, is_workload, pod_labels
 from .base import Context, finding
 
 RULE_ID = "K8S003"
@@ -74,7 +74,7 @@ def _selects(selector: dict, labels: dict) -> bool:
 
 
 def _workloads(objs: dict[ObjectKey, dict], namespace: str) -> list[tuple[ObjectKey, dict]]:
-    return [(k, o) for k, o in sorted(objs.items()) if k.namespace == namespace and k.kind in WORKLOAD_KINDS]
+    return [(k, o) for k, o in sorted(objs.items()) if k.namespace == namespace and is_workload(o)]
 
 
 def _selected(objs: dict[ObjectKey, dict], namespace: str, selector: dict) -> list[tuple[ObjectKey, dict]]:

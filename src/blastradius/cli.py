@@ -14,9 +14,12 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+import traceback
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
+
+import yaml
 
 from . import __version__
 from .config import Config
@@ -206,7 +209,10 @@ def _common(p: argparse.ArgumentParser) -> None:
                                      "(info, low, medium, high, critical)")
     p.add_argument("--ignore", action="append", default=[], metavar="RULE[:ADDRESS_GLOB]",
                    help="drop findings for a rule, optionally only on matching addresses (repeatable)")
-    p.add_argument("--config", help="path to config file (default: ./.blastradius.yml if present)")
+    config = p.add_mutually_exclusive_group()
+    config.add_argument("--config", help="path to config file (default: ./.blastradius.yml if present)")
+    config.add_argument("--no-config", action="store_true",
+                        help="do not read ./.blastradius.yml (use in CI so a pull request cannot change its own rules)")
     p.add_argument("--explain", action="store_true",
                    help="add a plain-language summary written by an LLM (needs OPENAI_API_KEY)")
     p.add_argument("--model", help="model for --explain (default: $BLASTRADIUS_MODEL or built-in default)")
@@ -232,10 +238,18 @@ def run(args: argparse.Namespace) -> Report:
     return args.analyze(args)
 
 
+def _one_line(exc: BaseException, limit: int = 200) -> str:
+    text = " ".join(str(exc).split())
+    return text if len(text) <= limit else text[: limit - 1] + "…"
+
+
+ISSUE_HINT = f"this is a bug in blastradius {__version__}; please report it at https://github.com/minwoo1999/blastradius/issues"
+
+
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     try:
-        config = Config.load(args.config)
+        config = Config() if args.no_config else Config.load(args.config)
         config.ignore.extend(args.ignore)
         threshold = Severity.parse(args.fail_on) if args.fail_on else config.fail_on
         report = config.apply(run(args))
@@ -251,6 +265,15 @@ def main(argv: list[str] | None = None) -> int:
             Path(args.output).write_text(rendered)
     except (OSError, ValueError) as exc:
         print(f"blastradius: error: {exc}", file=sys.stderr)
+        return EXIT_ERROR
+    except yaml.YAMLError as exc:
+        print(f"blastradius: error: invalid YAML: {_one_line(exc)}", file=sys.stderr)
+        return EXIT_ERROR
+    except Exception as exc:  # never let a crash look like "risk found" (exit 1)
+        where = traceback.extract_tb(exc.__traceback__)[-1] if exc.__traceback__ else None
+        loc = f" at {Path(where.filename).name}:{where.lineno}" if where else ""
+        print(f"blastradius: internal error: {type(exc).__name__}{loc}: {_one_line(exc)}. {ISSUE_HINT}",
+              file=sys.stderr)
         return EXIT_ERROR
 
     if not args.output and not (args.quiet and not report.findings):

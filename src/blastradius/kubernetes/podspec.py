@@ -17,27 +17,44 @@ POD_TEMPLATE_PATHS: dict[str, tuple[str, ...]] = {
     "Job": _TEMPLATE,
     "CronJob": ("spec", "jobTemplate", "spec", "template"),
 }
-WORKLOAD_KINDS = frozenset(POD_TEMPLATE_PATHS)
 CONTAINER_LISTS = ("initContainers", "containers", "ephemeralContainers")
 
 
-def pod_spec_path(kind: str) -> str | None:
-    if kind not in POD_TEMPLATE_PATHS:
+def template_path(obj: dict | None) -> tuple[str, ...] | None:
+    """Where the pod template sits in ``obj``. Built-in workload kinds use their known path; any other kind
+    with ``spec.template.spec.containers`` (Argo Rollouts, OpenKruise, other CRDs) is treated as a workload."""
+    if not isinstance(obj, dict):
         return None
-    return ".".join(POD_TEMPLATE_PATHS[kind] + ("spec",))
+    kind = obj.get("kind")
+    if kind in POD_TEMPLATE_PATHS:
+        return POD_TEMPLATE_PATHS[kind]
+    if isinstance(get(obj, _TEMPLATE + ("spec", "containers")), list):
+        return _TEMPLATE
+    return None
+
+
+def is_workload(obj: dict | None) -> bool:
+    return template_path(obj) is not None
+
+
+def pod_spec_path(obj: dict | None) -> str | None:
+    path = template_path(obj)
+    return None if path is None else ".".join(path + ("spec",))
 
 
 def pod_spec(obj: dict | None) -> dict | None:
-    if not obj or obj.get("kind") not in POD_TEMPLATE_PATHS:
+    path = template_path(obj)
+    if path is None:
         return None
-    spec = get(obj, POD_TEMPLATE_PATHS[obj["kind"]] + ("spec",))
+    spec = get(obj, path + ("spec",))
     return spec if isinstance(spec, dict) else None
 
 
 def pod_labels(obj: dict | None) -> dict:
-    if not obj or obj.get("kind") not in POD_TEMPLATE_PATHS:
+    path = template_path(obj)
+    if path is None:
         return {}
-    labels = get(obj, POD_TEMPLATE_PATHS[obj["kind"]] + ("metadata", "labels"))
+    labels = get(obj, path + ("metadata", "labels"))
     return labels if isinstance(labels, dict) else {}
 
 
@@ -58,7 +75,7 @@ def containers(obj: dict | None, lists: tuple[str, ...] = CONTAINER_LISTS) -> di
     spec = pod_spec(obj)
     if spec is None or obj is None:
         return {}
-    base_path = pod_spec_path(obj["kind"])
+    base_path = pod_spec_path(obj)
     out: dict[tuple[str, str], Container] = {}
     for list_name in lists:
         items = spec.get(list_name)

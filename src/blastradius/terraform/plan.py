@@ -16,6 +16,7 @@ from .values import (
     UNKNOWN,
     format_value,
     get_path,
+    is_safe_to_print,
     is_secret_name,
     marked_at,
     render_path,
@@ -78,7 +79,26 @@ class PlannedChange:
         return "null" if value is MISSING else format_value(value)
 
     def transition(self, path: tuple | list) -> str:
+        if self.sensitive("before", path) or self.sensitive("after", path):
+            # One side marked sensitive means the value is a secret on both sides.
+            return f"{render_path(path)}: {REDACTED} → {REDACTED}"
         return f"{render_path(path)}: {self.describe('before', path)} → {self.describe('after', path)}"
+
+    def replace_line(self, path: tuple | list) -> str:
+        """Evidence for an attribute that forces replacement.
+
+        Any attribute can force a replacement, so the values are shown only when both sides pass
+        :func:`is_safe_to_print`; otherwise only the path is reported.
+        """
+        safe = not (self.sensitive("before", path) or self.sensitive("after", path))
+        for side in ("before", "after"):
+            if side == "after" and self.unknown(path):
+                continue
+            if safe and not is_safe_to_print(path, self.value(side, path)):
+                safe = False
+        if not safe:
+            return f"{render_path(path)} changed (forces replacement)"
+        return f"{self.transition(path)} (forces replacement)"
 
     def reasons(self) -> list[str]:
         out = [render_path(p) for p in self.replace_paths]
@@ -92,7 +112,7 @@ class PlannedChange:
 
 
 def normalize_actions(actions: Any) -> str:
-    acts = tuple(actions or ())
+    acts = tuple(a for a in actions if isinstance(a, str)) if isinstance(actions, (list, tuple)) else ()
     if "delete" in acts and "create" in acts:
         return "replace"
     for name in ("delete", "create", "update", "read"):
@@ -125,12 +145,22 @@ def parse_plan(plan: Any) -> list[PlannedChange]:
             raise ValueError("this looks like Terraform state, not a plan. Run: terraform show -json plan.out")
         raise ValueError("not a Terraform plan: missing resource_changes. Run: terraform show -json plan.out")
 
+    resource_changes = plan.get("resource_changes")
+    if resource_changes is None:
+        resource_changes = []
+    if not isinstance(resource_changes, list):
+        raise ValueError("not a Terraform plan: resource_changes must be a list")
     changes: list[PlannedChange] = []
-    for rc in plan.get("resource_changes") or ():
+    for rc in resource_changes:
         if not isinstance(rc, dict) or rc.get("mode", "managed") != "managed":
             continue
-        change = rc.get("change") or {}
-        actions = tuple(change.get("actions") or ())
+        change = rc.get("change")
+        if change is None:
+            change = {}
+        if not isinstance(change, dict):
+            continue  # malformed entry: nothing we can judge
+        raw_actions = change.get("actions")
+        actions = tuple(a for a in raw_actions if isinstance(a, str)) if isinstance(raw_actions, list) else ()
         address = str(rc.get("address") or f"{rc.get('type', '?')}.{rc.get('name', '?')}")
         deposed = rc.get("deposed")
         if deposed:

@@ -27,7 +27,8 @@ DYNAMIC_REFERENCE = "(dynamic reference)"
 # CloudFormation property names (PascalCase) that terraform's snake_case pattern does not catch.
 _CFN_SECRET_NAME = re.compile(
     r"password|passphrase|secret|token|privatekey|apikey|accesskey|presharedkey|sharedkey|keymaterial"
-    r"|userdata|connectionstring|credential|authstring|signingkey|clientkey|certificatebody",
+    r"|userdata|connectionstring|credential|authstring|signingkey|clientkey|certificatebody"
+    r"|passwd|userkey|connection|cookie|bearer|session|private",
     re.IGNORECASE,
 )
 

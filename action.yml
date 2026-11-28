@@ -42,7 +42,7 @@ inputs:
     required: false
     default: ""
   config:
-    description: "Path to a .blastradius.yml config file"
+    description: "Path to a .blastradius.yml config file. When empty, no config is read: the action does not load .blastradius.yml from the pull request checkout, because a pull request could otherwise silence its own findings. Read the file from the base branch instead (see README)."
     required: false
     default: ""
   comment:
@@ -142,7 +142,12 @@ runs:
         sarif=""
 
         common=()
-        [ -n "$IN_CONFIG" ] && common+=(--config "$IN_CONFIG")
+        # Never pick up ./.blastradius.yml implicitly: it comes from the PR under review.
+        if [ -n "$IN_CONFIG" ]; then
+          common+=(--config "$IN_CONFIG")
+        else
+          common+=(--no-config)
+        fi
         [ -n "$IN_TITLE" ] && common+=(--title "$IN_TITLE")
         if [ -n "$IN_FAIL_ON" ] && [ "$IN_FAIL_ON" != "none" ]; then
           common+=(--fail-on "$IN_FAIL_ON")

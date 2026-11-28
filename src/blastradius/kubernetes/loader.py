@@ -11,6 +11,8 @@ from typing import Any
 import yaml
 
 MANIFEST_SUFFIXES = (".yaml", ".yml", ".json")
+MAX_NODES = 200_000   # per document, after alias expansion
+MAX_DEPTH = 200
 
 
 def load_manifests(path: str) -> list[dict]:
@@ -29,7 +31,10 @@ def load_manifests(path: str) -> list[dict]:
     files = [root] if root.is_file() else _manifest_files(root)
     docs: list[dict] = []
     for file in files:
-        text = file.read_text(encoding="utf-8")
+        try:
+            text = file.read_text(encoding="utf-8")
+        except UnicodeDecodeError as exc:
+            raise ValueError(f"{file}: not UTF-8 text: {exc}") from exc
         docs.extend(_objects(_parse(text, str(file), json_only=file.suffix == ".json")))
     return docs
 
@@ -48,13 +53,42 @@ def _manifest_files(root: Path) -> list[Path]:
 def _parse(text: str, name: str, json_only: bool) -> list[Any]:
     if json_only:
         try:
-            return [json.loads(text)] if text.strip() else []
+            docs = [json.loads(text)] if text.strip() else []
         except json.JSONDecodeError as exc:
             raise ValueError(f"{name}: invalid JSON: {exc}") from exc
+        except RecursionError as exc:
+            raise ValueError(f"{name}: JSON nested too deeply") from exc
+        for doc in docs:
+            _check_size(doc, name)
+        return docs
     try:
-        return list(yaml.safe_load_all(text))
+        docs = list(yaml.safe_load_all(text))
     except yaml.YAMLError as exc:
         raise ValueError(f"{name}: invalid YAML: {exc}") from exc
+    except RecursionError as exc:
+        raise ValueError(f"{name}: YAML nested too deeply") from exc
+    for i, doc in enumerate(docs, 1):
+        _check_size(doc, f"{name} (document {i})")
+    return docs
+
+
+def _check_size(doc: Any, name: str) -> None:
+    """Reject documents that expand to too many nodes (YAML alias bombs, self-referencing aliases) or nest
+    deeper than any real manifest. Counting stops at the limit, so the check itself stays cheap."""
+    count = 0
+    stack: list[tuple[Any, int]] = [(doc, 0)]
+    while stack:
+        node, depth = stack.pop()
+        count += 1
+        if count > MAX_NODES:
+            raise ValueError(f"{name}: document expands to more than {MAX_NODES} nodes "
+                             "(YAML aliases or an oversized manifest); refusing to analyze it")
+        if depth > MAX_DEPTH:
+            raise ValueError(f"{name}: document is nested deeper than {MAX_DEPTH} levels")
+        if isinstance(node, dict):
+            stack.extend((v, depth + 1) for v in node.values())
+        elif isinstance(node, list):
+            stack.extend((v, depth + 1) for v in node)
 
 
 def _objects(docs: Iterable[Any]) -> Iterator[dict]:

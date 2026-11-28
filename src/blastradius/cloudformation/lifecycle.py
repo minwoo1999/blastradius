@@ -11,9 +11,9 @@ Snapshot, as set by DeletionPolicy / UpdateReplacePolicy.
 from __future__ import annotations
 
 from ..model import Finding, Severity
-from ..terraform.values import MISSING, truncate
+from ..terraform.values import MISSING, is_safe_to_print, truncate
 from .catalog import DNS_RECORDS, INERT, NAME_PROPERTIES, NESTED_STACK, STATEFUL, TRAFFIC
-from .changeset import StackChange, describe_value, is_unknown
+from .changeset import StackChange, describe_value, is_secret_property, is_unknown
 from .checks import DELETE_CHECK_TYPES
 
 _RETAIN = ("Retain", "ReplaceAndRetain")
@@ -27,7 +27,12 @@ def _recreation_lines(ch: StackChange) -> list[str]:
         if d.path:
             b, a = ch.value("before", d.path), ch.value("after", d.path)
             if b is not MISSING and a is not MISSING:
-                values = f": {describe_value(d.path, b)} → {describe_value(d.path, a)}"
+                # Any property can force a replacement; print values only for harmless identifiers.
+                if all(is_unknown(v) or is_safe_to_print(d.path, v) for v in (b, a)) \
+                        and not is_secret_property(d.path):
+                    values = f": {describe_value(d.path, b)} → {describe_value(d.path, a)}"
+                else:
+                    values = " changed"
         via = ""
         if d.source == "ParameterReference" and d.causing_entity:
             via = f", via parameter {truncate(d.causing_entity, 60)}"

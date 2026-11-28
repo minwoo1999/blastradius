@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from ..model import Severity
+
 # --------------------------------------------------------------------------------------------------
 # Stateful resources (TF001). Destroying one destroys stored data. type -> (noun for titles, note).
 # The note is added to the finding detail when there is something type-specific to know.
@@ -130,6 +132,25 @@ STATEFUL: dict[str, tuple[str, str]] = {
     "kubernetes_persistent_volume_v1": ("PersistentVolume", ""),
     "kubernetes_namespace": ("Namespace", "Every object in the namespace, including volumes, is deleted."),
     "kubernetes_namespace_v1": ("Namespace", "Every object in the namespace, including volumes, is deleted."),
+    # Containers: deleting one deletes everything inside it
+    "azurerm_resource_group": ("Resource group", "Every resource in the group, with its data, is deleted with it."),
+    "google_project": ("Project", "Every resource and all data in the project are shut down and deleted "
+                                  "(recoverable for 30 days)."),
+    "aws_cloudformation_stack": ("CloudFormation stack", "Every resource the stack created is deleted with it, "
+                                                         "unless its DeletionPolicy is Retain."),
+    "helm_release": ("Helm release", "Uninstalling the release deletes every object it installed, including "
+                                     "volumes the chart created as PersistentVolumeClaims."),
+    "aws_lightsail_database": (_DB, ""),
+    "aws_s3_object": ("S3 object", "Without bucket versioning the object content is gone; Terraform only "
+                                   "re-uploads it if it is still in the configuration."),
+}
+
+# TF001 severity per type when it is not CRITICAL. Releases and stacks may retain some of their data;
+# a single object is usually re-creatable from the configuration.
+STATEFUL_SEVERITY: dict[str, Severity] = {
+    "aws_cloudformation_stack": Severity.HIGH,
+    "helm_release": Severity.HIGH,
+    "aws_s3_object": Severity.LOW,
 }
 
 # --------------------------------------------------------------------------------------------------
@@ -169,6 +190,8 @@ TRAFFIC: dict[str, str] = {
     "aws_apprunner_service": "App Runner service",
     "aws_elastic_beanstalk_environment": "Beanstalk environment",
     "aws_rds_cluster_instance": "Database instance",
+    "aws_neptune_cluster_instance": "Database instance",  # data lives in the cluster, not the instance
+    "aws_docdb_cluster_instance": "Database instance",
     "aws_db_proxy": "RDS proxy",
     # AWS: network paths
     "aws_eip": "Elastic IP",

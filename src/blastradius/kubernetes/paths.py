@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import re
 from collections.abc import Sequence
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal, DecimalException
 from typing import Any
 
 
@@ -27,9 +27,19 @@ ABSENT: Any = _Absent()
 
 Path = str | Sequence[str]
 
-# Field names whose values must never be printed.
-_SECRETISH = re.compile(r"pass(word|wd)?|secret|token|api[-_]?key|private[-_]?key|credential|auth|cert", re.I)
+# A path segment matching this anywhere marks every value under it as secret.
+_SECRETISH = re.compile(
+    r"passw(or)?d|passwd|secret|token|api.?key|access.?key|user.?key|private.?key|credential|connection|"
+    r"bearer|cookie", re.I)
+# Short words that are only secret-looking as a whole word (``DB_URL``, ``authToken``), not inside another
+# word (``securityContext`` contains "uri").
+_SECRETISH_WORDS = re.compile(r"(pass|auth|cert|session|private|cred)\w*|(pwd|urls?|uris?|dsn|keys?)", re.I)
+# Container fields whose contents routinely carry credentials (``--password=...``, env values).
+_HIDDEN_FIELDS = frozenset({"env", "envFrom", "args", "command"})
+_SEGMENTS = re.compile(r"[.\[\]/]+")
+_WORDS = re.compile(r"[A-Z]?[a-z0-9]+|[A-Z]+(?![a-z])")
 _MAX_VALUE = 60
+REDACTED = "(redacted)"
 
 
 def get(obj: Any, path: Path, default: Any = None) -> Any:
@@ -44,16 +54,30 @@ def get(obj: Any, path: Path, default: Any = None) -> Any:
 
 
 def is_secretish(name: str) -> bool:
-    return bool(_SECRETISH.search(name))
+    """True when a single key or path segment looks like it names a secret."""
+    if _SECRETISH.search(name):
+        return True
+    words = [w for w in re.split(r"[^A-Za-z0-9]+", name) for w in _WORDS.findall(w)]
+    return any(_SECRETISH_WORDS.fullmatch(w) for w in words)
+
+
+def hides_values(path: str) -> bool:
+    """True when values at ``path`` must not be printed: any segment is secret-looking or a container
+    field (env, envFrom, args, command) whose contents routinely hold credentials."""
+    return any(seg in _HIDDEN_FIELDS or is_secretish(seg) for seg in _SEGMENTS.split(path) if seg)
+
+
+def safe(text: str) -> str:
+    """Neutralize characters that let a value break out of Markdown code spans or inject HTML."""
+    return text.replace("`", "'").replace("<", "\u2039")
 
 
 def short(value: Any, path: str = "") -> str:
-    """A compact, truncated rendering of a value; secret-looking fields are redacted."""
+    """A compact, truncated rendering of a value; values under secret-looking paths are redacted."""
     if value is ABSENT:
         return "(unset)"
-    last = path.rsplit(".", 1)[-1] if path else ""
-    if last and is_secretish(last):
-        return "<redacted>"
+    if path and hides_values(path) and not isinstance(value, bool) and value is not None:
+        return REDACTED
     if isinstance(value, (dict, list)):
         text = json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
     elif isinstance(value, bool):
@@ -62,6 +86,7 @@ def short(value: Any, path: str = "") -> str:
         text = "null"
     else:
         text = str(value)
+    text = safe(text)
     return text if len(text) <= _MAX_VALUE else text[: _MAX_VALUE - 1] + "…"
 
 
@@ -104,11 +129,17 @@ def diff(old: Any, new: Any, path: str = "") -> list[tuple[str, Any, Any]]:
 
 
 def describe(path: str, old: Any, new: Any) -> str:
-    return f"{path}: {short(old, path)} -> {short(new, path)}"
+    return f"{safe(path)}: {short(old, path)} -> {short(new, path)}"
 
 
 def describe_all(changes: list[tuple[str, Any, Any]]) -> list[str]:
     return [describe(*c) for c in changes]
+
+
+def describe_paths(changes: list[tuple[str, Any, Any]]) -> list[str]:
+    """Changed paths without any values, for large subtrees such as pod templates."""
+    return [f"{safe(path)}: {'added' if old is ABSENT else 'removed' if new is ABSENT else 'changed'}"
+            for path, old, new in changes]
 
 
 _BINARY = {"Ki": 2**10, "Mi": 2**20, "Gi": 2**30, "Ti": 2**40, "Pi": 2**50, "Ei": 2**60}
@@ -118,20 +149,26 @@ _DECIMAL = {"n": Decimal("1e-9"), "u": Decimal("1e-6"), "m": Decimal("1e-3"), "k
 
 
 def parse_quantity(value: Any) -> Decimal | None:
-    """Parse a Kubernetes resource quantity (``10Gi``, ``500m``, ``1e3``); None if unparseable."""
+    """Parse a Kubernetes resource quantity (``10Gi``, ``500m``, ``1e3``); None if unparseable or not finite."""
     if isinstance(value, bool):
         return None
     if isinstance(value, (int, float)):
-        return Decimal(str(value))
-    if not isinstance(value, str) or not value.strip():
+        text = str(value)
+    elif isinstance(value, str) and value.strip():
+        text = value.strip()
+    else:
         return None
-    text = value.strip()
     try:
-        for suffix, factor in _BINARY.items():
-            if text.endswith(suffix):
-                return Decimal(text[: -len(suffix)]) * factor
-        if text[-1] in _DECIMAL and not text[-1].isdigit():
-            return Decimal(text[:-1]) * _DECIMAL[text[-1]]
-        return Decimal(text)
-    except InvalidOperation:
+        number = _parse_quantity(text)
+    except DecimalException:  # InvalidOperation, Overflow, ...
         return None
+    return number if number.is_finite() else None
+
+
+def _parse_quantity(text: str) -> Decimal:
+    for suffix, factor in _BINARY.items():
+        if text.endswith(suffix):
+            return Decimal(text[: -len(suffix)]) * factor
+    if text[-1] in _DECIMAL and not text[-1].isdigit():
+        return Decimal(text[:-1]) * _DECIMAL[text[-1]]
+    return Decimal(text)

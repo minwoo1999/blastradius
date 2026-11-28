@@ -71,7 +71,8 @@ def _cloudsql_networks(ch: PlannedChange) -> list[Finding]:
 
     def world(state: Any) -> set[str]:
         nets = _list(get_path(state, path))
-        return {n["value"] for n in nets if isinstance(n, dict) and n.get("value") in WORLD_CIDRS}
+        return {n["value"] for n in nets
+                if isinstance(n, dict) and isinstance(n.get("value"), str) and n["value"] in WORLD_CIDRS}
 
     new = world(ch.after) - (world(ch.before) if ch.action != "create" else set())
     if not new:
@@ -83,9 +84,29 @@ def _cloudsql_networks(ch: PlannedChange) -> list[Finding]:
                     remediation="Use private IP or the Cloud SQL Auth Proxy, and authorize specific CIDR ranges only.")]
 
 
+_PAB_FLAGS = ("block_public_acls", "block_public_policy", "ignore_public_acls", "restrict_public_buckets")
+
+
+def _open_public_access_block(ch: PlannedChange) -> list[Finding]:
+    """A public access block created with every setting off does not block anything."""
+    if ch.action != "create" or any(ch.unknown((flag,)) for flag in _PAB_FLAGS):
+        return []
+    values = [ch.value("after", (flag,)) for flag in _PAB_FLAGS]
+    if any(v is True for v in values):
+        return []
+    return [Finding(rule_id="TF012", severity=Severity.HIGH, category="security", address=ch.address,
+                    title="S3 public access block created with every setting off",
+                    detail="All four settings are false, so public ACLs and bucket policies take effect.",
+                    evidence=[f"{flag}: {ch.describe('after', (flag,))}" for flag in _PAB_FLAGS],
+                    remediation="Set all four public access block settings to true. Serve public content "
+                                "through a CDN with origin access control instead.")]
+
+
 def public_exposure(ch: PlannedChange) -> list[Finding]:
     if ch.action not in ("create", "update", "replace") or ch.deposed:
         return []
+    if ch.type in ("aws_s3_bucket_public_access_block", "aws_s3_account_public_access_block"):
+        return _open_public_access_block(ch)
     if ch.type in ("aws_s3_bucket", "aws_s3_bucket_acl"):
         return _s3_acl(ch)
     if ch.type == "google_sql_database_instance":

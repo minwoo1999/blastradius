@@ -1,7 +1,13 @@
 """TF010: ingress newly opened to the whole internet (0.0.0.0/0 or ::/0).
 
 Each extractor turns one side (before/after) of a resource into a set of :class:`Opening` tuples.
-Only openings present after but not before are reported, so existing exposure is not re-flagged.
+An opening after the change is reported only when the openings before the change, from the same
+source, did not already cover it (same or broader protocol, port ranges merged), so existing exposure
+and narrowing changes are not flagged.
+
+Network ACLs (aws_network_acl, aws_network_acl_rule) are covered too, one severity level lower than
+security groups: an ACL is stateless and coarse, traffic still has to pass a security group, and a
+lower-numbered deny rule may block it.
 """
 
 from __future__ import annotations
@@ -70,12 +76,16 @@ def _items(value: Any) -> list:
     return value if isinstance(value, list) else []
 
 
+def _world(value: Any) -> bool:
+    return isinstance(value, str) and value in WORLD_CIDRS
+
+
 def _aws_rule(rule: Any) -> set[Opening]:
     if not isinstance(rule, dict):
         return set()
     protocol = _proto(rule.get("protocol"))
     low, high = _port_span(protocol, rule.get("from_port"), rule.get("to_port"))
-    sources = [c for c in _items(rule.get("cidr_blocks")) + _items(rule.get("ipv6_cidr_blocks")) if c in WORLD_CIDRS]
+    sources = [c for c in _items(rule.get("cidr_blocks")) + _items(rule.get("ipv6_cidr_blocks")) if _world(c)]
     return {Opening(protocol, low, high, c) for c in sources}
 
 
@@ -94,13 +104,13 @@ def _aws_vpc_ingress_rule(state: dict) -> set[Opening]:
     protocol = _proto(state.get("ip_protocol"))
     low, high = _port_span(protocol, state.get("from_port"), state.get("to_port"))
     return {Opening(protocol, low, high, c) for c in (state.get("cidr_ipv4"), state.get("cidr_ipv6"))
-            if c in WORLD_CIDRS}
+            if _world(c)}
 
 
 def _gcp_firewall(state: dict) -> set[Opening]:
     if str(state.get("direction") or "INGRESS").upper() != "INGRESS" or state.get("disabled") is True:
         return set()
-    sources = [s for s in _items(state.get("source_ranges")) if s in WORLD_CIDRS]
+    sources = [s for s in _items(state.get("source_ranges")) if _world(s)]
     out: set[Opening] = set()
     for allow in _items(state.get("allow")):
         if not isinstance(allow, dict):
@@ -133,6 +143,26 @@ def _azure_nsg(state: dict) -> set[Opening]:
     return out
 
 
+def _nacl_entry(entry: Any, action_key: str) -> set[Opening]:
+    if not isinstance(entry, dict) or str(entry.get(action_key, "")).lower() != "allow":
+        return set()
+    protocol = _proto(entry.get("protocol"))
+    low, high = _port_span(protocol, entry.get("from_port"), entry.get("to_port"))
+    return {Opening(protocol, low, high, c) for c in (entry.get("cidr_block"), entry.get("ipv6_cidr_block"))
+            if _world(c)}
+
+
+def _aws_network_acl(state: dict) -> set[Opening]:
+    out: set[Opening] = set()
+    for entry in _items(state.get("ingress")):
+        out |= _nacl_entry(entry, "action")
+    return out
+
+
+def _aws_network_acl_rule(state: dict) -> set[Opening]:
+    return set() if state.get("egress") is True else _nacl_entry(state, "rule_action")
+
+
 EXTRACTORS: dict[str, Callable[[dict], set[Opening]]] = {
     "aws_security_group": _aws_security_group,
     "aws_default_security_group": _aws_security_group,
@@ -141,12 +171,30 @@ EXTRACTORS: dict[str, Callable[[dict], set[Opening]]] = {
     "google_compute_firewall": _gcp_firewall,
     "azurerm_network_security_rule": _azure_rule,
     "azurerm_network_security_group": _azure_nsg,
+    "aws_network_acl": _aws_network_acl,
+    "aws_default_network_acl": _aws_network_acl,
+    "aws_network_acl_rule": _aws_network_acl_rule,
 }
+NACL_TYPES = frozenset({"aws_network_acl", "aws_default_network_acl", "aws_network_acl_rule"})
 
 
 def _openings(ch: PlannedChange, side: str) -> set[Opening]:
     state = ch.before if side == "before" else ch.after
     return EXTRACTORS[ch.type](state) if isinstance(state, dict) else set()
+
+
+def covered(o: Opening, before: Iterable[Opening]) -> bool:
+    """True if openings from the same source with the same or a broader protocol cover o's ports."""
+    spans = sorted((b.low, b.high) for b in before
+                   if b.source == o.source and (b.protocol == "all" or b.protocol == o.protocol))
+    reach = o.low
+    for low, high in spans:
+        if low > reach:
+            break
+        reach = max(reach, high + 1)
+        if reach > o.high:
+            return True
+    return reach > o.high
 
 
 def _admin_ports(o: Opening) -> list[int]:
@@ -192,16 +240,25 @@ def _title(flagged: Iterable[Opening]) -> str:
 def world_ingress(ch: PlannedChange) -> list[Finding]:
     if ch.type not in EXTRACTORS or ch.action not in ("create", "update", "replace") or ch.deposed:
         return []
-    new = _openings(ch, "after") - (_openings(ch, "before") if ch.action != "create" else set())
+    before = _openings(ch, "before") if ch.action != "create" else set()
+    new = [o for o in _openings(ch, "after") if not covered(o, before)]
     scored = [(o, _severity(o)) for o in new]
     flagged = sorted((o for o, s in scored if s is not None), key=lambda o: (o.low, o.high, o.protocol, o.source))
     if not flagged:
         return []
     severity = max(s for _, s in scored if s is not None)
+    title = _title(flagged)
+    detail = ("A new rule accepts connections from any address on the internet. Exposed admin and database "
+              "ports are scanned and brute-forced within minutes.")
+    if ch.type in NACL_TYPES:
+        severity = Severity(max(severity - 1, Severity.LOW))
+        title += " (network ACL)"
+        detail = ("A network ACL now allows inbound traffic from any address. Security groups still apply, so "
+                  "this is one level below the same opening on a security group, but the subnet-level guard "
+                  "is gone.")
     return [Finding(
-        rule_id="TF010", severity=severity, category="security", address=ch.address, title=_title(flagged),
-        detail="A new rule accepts connections from any address on the internet. Exposed admin and database "
-               "ports are scanned and brute-forced within minutes.",
+        rule_id="TF010", severity=severity, category="security", address=ch.address, title=title,
+        detail=detail,
         evidence=[f"ingress: {_label(o)}" for o in flagged],
         remediation="Limit the source to known CIDR ranges or a security group, and reach admin ports through "
                     "a bastion, VPN or Session Manager instead.",

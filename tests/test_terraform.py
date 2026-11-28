@@ -151,7 +151,8 @@ def test_iam_wildcards_public_trust_and_admin_attachment():
     assert trust.severity is Severity.CRITICAL and trust.title == "Role can be assumed by any AWS principal"
     attach = by_addr["aws_iam_role_policy_attachment.admin"]
     assert attach.severity is Severity.HIGH and "AdministratorAccess" in attach.title
-    assert "aws_iam_policy.generated" not in by_addr  # policy unknown until apply
+    generated = by_addr["aws_iam_policy.generated"]  # policy unknown until apply: say so, do not guess
+    assert generated.severity is Severity.INFO and generated.title == "Policy cannot be analyzed until apply"
 
 
 def test_lb_create_before_destroy_is_medium_and_dns_delete_is_high():
@@ -186,7 +187,7 @@ def test_sensitive_values_never_rendered():
     report = analyze(load("sensitive_db.json"))
     assert {f.rule_id for f in report.findings} == {"TF001", "TF002"}
     replace = only(report, "TF001")
-    assert "username: (sensitive) → (sensitive) (forces replacement)" in replace.evidence
+    assert "username changed (forces replacement)" in replace.evidence
     for output in (render_markdown(report), render_json(report), render_text(report)):
         for secret in SECRETS:
             assert secret not in output
@@ -197,7 +198,7 @@ def test_secret_like_names_are_redacted_even_when_not_marked():
                              {"master_password": "unmarked-old"}, {"master_password": "unmarked-new"},
                              replace_paths=[["master_password"]])))
     f = only(report, "TF001")
-    assert "master_password: (sensitive) → (sensitive) (forces replacement)" in f.evidence
+    assert "master_password changed (forces replacement)" in f.evidence
     assert "unmarked" not in render_markdown(report)
 
 
@@ -256,7 +257,8 @@ def test_generic_replace_medium_delete_low_and_inert_skipped():
     ))
     sev = {f.address: f.severity for f in findings(report, "TF004")}
     assert sev == {"aws_iam_role.x": Severity.MEDIUM, "aws_sns_topic_subscription.y": Severity.LOW}
-    assert findings(report, "TF001") == []  # deposed objects are leftovers, not live data
+    deposed = only(report, "TF001")  # the old copy of a failed create_before_destroy may still hold data
+    assert deposed.severity is Severity.HIGH and "Old copy" in deposed.title
 
 
 # ---------------------------------------------------------------- TF002 / TF013 / TF014
@@ -456,3 +458,175 @@ def test_cli_rejects_non_plan(tmp_path, capsys):
     state.write_text(json.dumps({"format_version": "1.0", "values": {}}))
     assert main(["terraform", str(state)]) == 2
     assert "state" in capsys.readouterr().err
+
+
+# ---------------------------------------------------------------- review fixes: TF010 coverage, NACLs
+
+
+def _sg(*ingress):
+    return {"ingress": list(ingress), "egress": []}
+
+
+def _ing(protocol="tcp", low=22, high=22, cidr="0.0.0.0/0"):
+    return {"cidr_blocks": [cidr] if ":" not in cidr else [], "ipv6_cidr_blocks": [cidr] if ":" in cidr else [],
+            "protocol": protocol, "from_port": low, "to_port": high}
+
+
+@pytest.mark.parametrize("before,after", [
+    ([_ing("-1", 0, 0)], [_ing("tcp", 22, 22)]),                              # all -> ssh only
+    ([_ing("tcp", 0, 65535)], [_ing("tcp", 22, 22), _ing("tcp", 8000, 8080)]),  # tcp range covers sub-ranges
+    ([_ing("tcp", 20, 30)], [_ing("tcp", 22, 22), _ing("tcp", 20, 21)]),       # split range
+    ([_ing("tcp", 20, 21), _ing("tcp", 22, 30)], [_ing("tcp", 20, 30)]),       # merged range
+    ([_ing("all", 0, 0)], [_ing("udp", 53, 53)]),
+])
+def test_world_ingress_already_covered_is_not_reported(before, after):
+    report = analyze(plan(rc("aws_security_group.s", "aws_security_group", ["update"], _sg(*before), _sg(*after))))
+    assert findings(report, "TF010") == []
+
+
+@pytest.mark.parametrize("before,after,expected", [
+    ([_ing("tcp", 0, 65535)], [_ing("-1", 0, 0)], "ingress: all protocols all ports from 0.0.0.0/0"),
+    ([_ing("tcp", 20, 21)], [_ing("tcp", 20, 22)], "ingress: tcp ports 20-22 from 0.0.0.0/0"),
+    ([_ing("tcp", 22, 22)], [_ing("udp", 22, 22)], "ingress: udp port 22 from 0.0.0.0/0"),
+    ([_ing("tcp", 22, 22)], [_ing("tcp", 22, 22, "::/0")], "ingress: tcp port 22 from ::/0"),
+])
+def test_world_ingress_not_covered_is_reported(before, after, expected):
+    report = analyze(plan(rc("aws_security_group.s", "aws_security_group", ["update"], _sg(*before), _sg(*after))))
+    assert only(report, "TF010").evidence == [expected]
+
+
+def test_nacl_rule_allow_from_world_is_one_level_below_security_group():
+    report = analyze(plan(
+        rc("aws_network_acl_rule.all", "aws_network_acl_rule", ["create"], None,
+           {"egress": False, "rule_action": "allow", "cidr_block": "0.0.0.0/0", "protocol": "-1",
+            "from_port": 0, "to_port": 0}),
+        rc("aws_network_acl_rule.web", "aws_network_acl_rule", ["create"], None,
+           {"egress": False, "rule_action": "allow", "cidr_block": "0.0.0.0/0", "protocol": "6",
+            "from_port": 8080, "to_port": 8080}),
+        rc("aws_network_acl_rule.out", "aws_network_acl_rule", ["create"], None,
+           {"egress": True, "rule_action": "allow", "cidr_block": "0.0.0.0/0", "protocol": "-1"}),
+        rc("aws_network_acl_rule.deny", "aws_network_acl_rule", ["create"], None,
+           {"egress": False, "rule_action": "deny", "cidr_block": "0.0.0.0/0", "protocol": "-1"}),
+        rc("aws_network_acl.main", "aws_network_acl", ["update"],
+           {"ingress": [{"action": "allow", "cidr_block": "10.0.0.0/8", "protocol": "tcp", "from_port": 22,
+                         "to_port": 22, "rule_no": 100}]},
+           {"ingress": [{"action": "allow", "cidr_block": "0.0.0.0/0", "protocol": "tcp", "from_port": 22,
+                         "to_port": 22, "rule_no": 100}]}),
+    ))
+    by_addr = {f.address: f for f in findings(report, "TF010")}
+    assert set(by_addr) == {"aws_network_acl_rule.all", "aws_network_acl_rule.web", "aws_network_acl.main"}
+    assert by_addr["aws_network_acl_rule.all"].severity is Severity.HIGH
+    assert by_addr["aws_network_acl_rule.web"].severity is Severity.MEDIUM
+    assert by_addr["aws_network_acl.main"].severity is Severity.HIGH
+    assert by_addr["aws_network_acl.main"].title.endswith("(network ACL)")
+
+
+# ---------------------------------------------------------------- review fixes: IAM
+
+
+def _pol(*statements):
+    return json.dumps({"Version": "2012-10-17", "Statement": list(statements)})
+
+
+_ADMIN = {"Effect": "Allow", "Action": "*", "Resource": "*"}
+_TRUST = {"Effect": "Allow", "Principal": {"Service": "ec2.amazonaws.com"}, "Action": "sts:AssumeRole"}
+
+
+def test_role_inline_policy_is_scanned():
+    report = analyze(plan(rc("aws_iam_role.r", "aws_iam_role", ["create"], None,
+                             {"assume_role_policy": _pol(_TRUST), "inline_policy": [{"name": "x",
+                                                                                     "policy": _pol(_ADMIN)}]})))
+    f = only(report, "TF011")
+    assert f.severity is Severity.CRITICAL
+    assert f.evidence == ['inline_policy[0].policy statement: Action "*" on Resource "*"']
+
+
+def test_role_inline_policy_unchanged_is_not_reported():
+    state = {"assume_role_policy": _pol(_TRUST), "inline_policy": [{"name": "x", "policy": _pol(_ADMIN)}]}
+    assert findings(analyze(plan(rc("aws_iam_role.r", "aws_iam_role", ["update"], state, dict(state)))),
+                    "TF011") == []
+
+
+def test_unknown_policy_is_reported_as_info_not_silence():
+    report = analyze(plan(rc("aws_iam_policy.p", "aws_iam_policy", ["create"], None, {"policy": None},
+                             after_unknown={"policy": True})))
+    f = only(report, "TF011")
+    assert (f.severity, f.category, f.title) == (Severity.INFO, "security", "Policy cannot be analyzed until apply")
+
+
+def test_unknown_optional_computed_policy_stays_quiet():
+    report = analyze(plan(rc("aws_s3_bucket.b", "aws_s3_bucket", ["create"], None, {"bucket": "b", "policy": None},
+                             after_unknown={"policy": True})))
+    assert findings(report, "TF011") == []
+
+
+@pytest.mark.parametrize("arn,flagged", [
+    ("arn:aws:iam::aws:policy/PowerUserAccess", True),
+    ("arn:aws:iam::aws:policy/AdministratorAccess", True),
+    ("arn:aws:iam::aws:policy/ReadOnlyAccess", False),
+])
+def test_power_user_access_is_flagged_like_admin(arn, flagged):
+    report = analyze(plan(rc("aws_iam_role_policy_attachment.a", "aws_iam_role_policy_attachment", ["create"],
+                             None, {"policy_arn": arn, "role": "r"})))
+    got = findings(report, "TF011")
+    assert bool(got) is flagged
+    if flagged:
+        assert got[0].severity is Severity.HIGH
+
+
+# ---------------------------------------------------------------- review fixes: catalog and TF002/TF012
+
+
+@pytest.mark.parametrize("rtype,severity", [
+    ("azurerm_resource_group", Severity.CRITICAL),
+    ("google_project", Severity.CRITICAL),
+    ("aws_lightsail_database", Severity.CRITICAL),
+    ("aws_cloudformation_stack", Severity.HIGH),
+    ("helm_release", Severity.HIGH),
+    ("aws_s3_object", Severity.LOW),
+])
+def test_container_and_stateful_types_delete_is_tf001(rtype, severity):
+    report = analyze(plan(rc(f"{rtype}.x", rtype, ["delete"], {"a": 1}, None)))
+    assert only(report, "TF001").severity is severity
+    assert findings(report, "TF004") == []
+
+
+def test_neptune_cluster_instance_is_traffic_not_data_loss():
+    report = analyze(plan(rc("aws_neptune_cluster_instance.x", "aws_neptune_cluster_instance", ["delete"], {}, None)))
+    assert findings(report, "TF001") == [] and only(report, "TF003")
+
+
+def test_deposed_stateful_resource_is_high():
+    report = analyze(plan(rc("aws_db_instance.a", "aws_db_instance", ["delete"], {"x": 1}, None, deposed="abc123")))
+    f = only(report, "TF001")
+    assert f.severity is Severity.HIGH and f.evidence == ["deposed object abc123 will be destroyed"]
+    assert f.address == "aws_db_instance.a (deposed abc123)"
+
+
+def test_deposed_stateless_resource_is_quiet():
+    report = analyze(plan(rc("aws_iam_role.a", "aws_iam_role", ["delete"], {}, None, deposed="abc123")))
+    assert report.findings == []
+
+
+@pytest.mark.parametrize("before,after,fires", [(True, False, True), (False, False, False), (True, True, False)])
+def test_lb_deletion_protection_turned_off(before, after, fires):
+    report = analyze(plan(rc("aws_lb.x", "aws_lb", ["update"], {"enable_deletion_protection": before},
+                             {"enable_deletion_protection": after})))
+    assert bool(findings(report, "TF002")) is fires
+
+
+_PAB = ("block_public_acls", "block_public_policy", "ignore_public_acls", "restrict_public_buckets")
+
+
+@pytest.mark.parametrize("values,fires", [
+    ((False, False, False, False), True),
+    ((True, True, True, True), False),
+    ((True, False, False, False), False),
+])
+def test_public_access_block_created_open(values, fires):
+    report = analyze(plan(rc("aws_s3_bucket_public_access_block.x", "aws_s3_bucket_public_access_block", ["create"],
+                             None, dict(zip(_PAB, values, strict=True)))))
+    got = findings(report, "TF012")
+    assert bool(got) is fires
+    if fires:
+        assert got[0].severity is Severity.HIGH and "block_public_acls: false" in got[0].evidence

@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from ...model import Finding, Severity
-from ..paths import ABSENT, describe, describe_all, diff, get, parse_quantity
+from ..paths import ABSENT, describe, describe_all, describe_paths, diff, get, parse_quantity
 from .base import Context, finding
 
 RULE_ID = "K8S001"
@@ -16,16 +16,18 @@ RULE_ID = "K8S001"
 Finder = Callable[[dict, dict], list[str]]
 
 
-def fields(*paths: str, defaults: dict[str, Any] | None = None) -> Finder:
-    """Any change under the given paths is rejected."""
+def fields(*paths: str, defaults: dict[str, Any] | None = None, values: bool = True) -> Finder:
+    """Any change under the given paths is rejected. ``values=False`` lists only the changed paths, for
+    large subtrees (pod templates) whose values may hold credentials in env, args or command."""
     defaults = defaults or {}
+    render = describe_all if values else describe_paths
 
     def find(base: dict, head: dict) -> list[str]:
         out: list[str] = []
         for p in paths:
             old = get(base, p, defaults.get(p, ABSENT))
             new = get(head, p, defaults.get(p, ABSENT))
-            out += describe_all(diff(old, new, p))
+            out += render(diff(old, new, p))
         return out
 
     return find
@@ -36,7 +38,7 @@ def spec_except(*mutable: str, defaults: dict[str, Any] | None = None) -> Finder
     defaults = defaults or {}
 
     def find(base: dict, head: dict) -> list[str]:
-        b, h = base.get("spec") or {}, head.get("spec") or {}
+        b, h = _spec_of(base), _spec_of(head)
         out: list[str] = []
         for key in sorted(set(b) | set(h)):
             if key in mutable:
@@ -48,11 +50,32 @@ def spec_except(*mutable: str, defaults: dict[str, Any] | None = None) -> Finder
     return find
 
 
+def _job(base: dict, head: dict) -> list[str]:
+    out = fields("spec.template", values=False)(base, head) + fields("spec.selector")(base, head)
+    mode_old = get(base, "spec.completionMode", "NonIndexed")
+    mode_new = get(head, "spec.completionMode", "NonIndexed")
+    out += describe_all(diff(mode_old, mode_new, "spec.completionMode"))
+    # completions may only change for Indexed Jobs (together with parallelism); otherwise it is fixed.
+    if mode_old != "Indexed" or mode_new != "Indexed":
+        out += describe_all(diff(get(base, "spec.completions", ABSENT), get(head, "spec.completions", ABSENT),
+                                 "spec.completions"))
+    return out
+
+
+def _spec_of(obj: dict) -> dict:
+    spec = obj.get("spec")
+    return spec if isinstance(spec, dict) else {}
+
+
 def _service(base: dict, head: dict) -> list[str]:
-    b, h = base.get("spec") or {}, head.get("spec") or {}
+    b, h = _spec_of(base), _spec_of(head)
     out = []
-    if b.get("clusterIP") and h.get("clusterIP") and b["clusterIP"] != h["clusterIP"]:
-        out.append(describe("spec.clusterIP", b["clusterIP"], h["clusterIP"]))
+    old_ip, new_ip = b.get("clusterIP"), h.get("clusterIP")
+    if old_ip and new_ip and old_ip != new_ip:
+        out.append(describe("spec.clusterIP", old_ip, new_ip))
+    elif (old_ip == "None") != (new_ip == "None"):
+        # Headless <-> virtual IP: adding None is rejected; dropping it leaves the Service headless.
+        out.append(describe("spec.clusterIP", old_ip or ABSENT, new_ip or ABSENT) + " (headless Service)")
     for key in ("clusterIPs", "ipFamilies"):
         bv, hv = b.get(key), h.get(key)
         # Adding or removing a secondary entry is allowed; the primary one is fixed.
@@ -63,7 +86,7 @@ def _service(base: dict, head: dict) -> list[str]:
 
 def _pvc(base: dict, head: dict) -> list[str]:
     out = []
-    for path, old, new in diff(base.get("spec") or {}, head.get("spec") or {}, "spec"):
+    for path, old, new in diff(_spec_of(base), _spec_of(head), "spec"):
         if path == "spec.volumeAttributesClassName":
             continue
         if path == "spec.resources.requests.storage":
@@ -122,13 +145,15 @@ CHECKS: tuple[ImmutableCheck, ...] = (
         "PersistentVolumeClaims stay, then apply the new spec. Changing volumeClaimTemplates never resizes "
         "existing claims: expand each PVC directly (if its StorageClass allows expansion).",
     ),
-    ImmutableCheck(("Job",), "pod template or selector", fields("spec.template", "spec.selector"),
+    ImmutableCheck(("Job",), "pod template, selector, completions or completionMode", _job,
                    "Jobs cannot be edited once created. Give the Job a new name (for example a hash or "
                    "version suffix) or delete the old Job before applying; completed Jobs can be cleaned up "
                    "with ttlSecondsAfterFinished."),
-    ImmutableCheck(("Service",), "cluster IP or primary IP family", _service,
-                   "Drop the hard-coded clusterIP / primary ipFamily change, or delete and recreate the "
-                   "Service. Recreating assigns a new virtual IP, and clients that cached the old one break."),
+    ImmutableCheck(("Service",), "cluster IP (including headless clusterIP: None) or primary IP family",
+                   _service,
+                   "Drop the hard-coded clusterIP / headless / primary ipFamily change, or delete and recreate "
+                   "the Service (or create a second Service under a new name). Recreating assigns a new virtual "
+                   "IP, and clients that cached the old one break."),
     ImmutableCheck(("PersistentVolumeClaim",), "claim spec", _pvc,
                    "Only spec.resources.requests.storage may grow. For any other change create a new claim, "
                    "copy the data across, then switch workloads to it; deleting the claim may delete the data."),

@@ -5,10 +5,11 @@ from __future__ import annotations
 import copy
 from dataclasses import dataclass, field
 
-from .paths import diff
+from .paths import diff, safe
 
 # Kinds that live outside any namespace. Unknown custom kinds are treated as namespaced;
 # that is harmless because base and head are keyed the same way.
+DEFAULT_NAMESPACE = "default"
 CLUSTER_SCOPED_KINDS = frozenset({
     "APIService", "CSIDriver", "CSINode", "CertificateSigningRequest", "ClusterIssuer", "ClusterRole",
     "ClusterRoleBinding", "ComponentStatus", "CustomResourceDefinition", "FlowSchema", "IngressClass",
@@ -44,8 +45,8 @@ class ObjectKey:
     @property
     def address(self) -> str:
         if self.namespace:
-            return f"{self.kind}/{self.namespace}/{self.name}"
-        return f"{self.kind}/{self.name}"
+            return safe(f"{self.kind}/{self.namespace}/{self.name}")
+        return safe(f"{self.kind}/{self.name}")
 
     @property
     def loose(self) -> tuple[str, str, str]:
@@ -56,7 +57,9 @@ class ObjectKey:
 def object_key(doc: dict) -> ObjectKey:
     kind = doc["kind"]
     meta = doc.get("metadata") or {}
-    namespace = "" if kind in CLUSTER_SCOPED_KINDS else str(meta.get("namespace") or "")
+    # A namespaced object without metadata.namespace lands in the namespace it is applied to, which for
+    # rendered manifests is "default"; keying both spellings the same avoids a phantom delete + create.
+    namespace = "" if kind in CLUSTER_SCOPED_KINDS else str(meta.get("namespace") or DEFAULT_NAMESPACE)
     return ObjectKey(api_group(doc.get("apiVersion")), kind, namespace, str(meta["name"]))
 
 
@@ -80,7 +83,11 @@ def index(docs: list[dict]) -> dict[ObjectKey, dict]:
     """Normalized objects by identity. Duplicates: the last document wins."""
     out: dict[ObjectKey, dict] = {}
     for doc in docs:
-        out[object_key(doc)] = normalize(doc)
+        key = object_key(doc)
+        obj = normalize(doc)
+        if key.namespace and isinstance(obj.get("metadata"), dict):
+            obj["metadata"]["namespace"] = key.namespace  # missing -> "default", so it is not a diff
+        out[key] = obj
     return out
 
 
@@ -112,7 +119,7 @@ def changed_paths(base: dict, head: dict, limit: int = MAX_REASONS) -> list[str]
     """Distinct changed paths, two levels deep (``spec.replicas``, ``data.config``)."""
     seen: list[str] = []
     for path, _, _ in diff(base, head):
-        short_path = ".".join(path.split("[", 1)[0].split(".")[:2])
+        short_path = safe(".".join(path.split("[", 1)[0].split(".")[:2]))
         if short_path not in seen:
             seen.append(short_path)
     if len(seen) > limit:
@@ -145,5 +152,5 @@ def pair_objects(base: dict[ObjectKey, dict], head: dict[ObjectKey, dict]) -> li
     return pairs
 
 
-__all__ = ["CLUSTER_SCOPED_KINDS", "ObjectKey", "ObjectPair", "index", "object_key",
+__all__ = ["CLUSTER_SCOPED_KINDS", "DEFAULT_NAMESPACE", "ObjectKey", "ObjectPair", "index", "object_key",
            "normalize", "pair_objects", "changed_paths", "api_group"]

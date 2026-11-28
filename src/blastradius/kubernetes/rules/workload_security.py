@@ -8,7 +8,7 @@ from typing import Any
 from ...model import Finding, Severity
 from ..objects import ObjectPair
 from ..paths import ABSENT, describe, get
-from ..podspec import WORKLOAD_KINDS, Container, containers, pod_spec, pod_spec_path
+from ..podspec import Container, containers, pod_spec, pod_spec_path
 from .base import Context, finding
 
 RULE_ID = "K8S010"
@@ -59,9 +59,26 @@ def _host_paths(spec: dict | None) -> dict[str, str]:
     return out
 
 
+def _most_permissive(base: dict[tuple[str, str], Container], base_pod: dict) -> dict:
+    """A stand-in for a container that has no same-named predecessor (renamed or added): the loosest
+    settings any container of the base workload already had, so a rename is not reported as new access."""
+    specs = [c.spec for c in base.values()]
+    sc: dict[str, Any] = {}
+    if any(get(c, "securityContext.privileged") is True for c in specs):
+        sc["privileged"] = True
+    if any(get(c, "securityContext.allowPrivilegeEscalation") is True for c in specs):
+        sc["allowPrivilegeEscalation"] = True
+    if any(_effective(c, base_pod, "runAsUser") == 0 for c in specs):
+        sc["runAsUser"] = 0
+    caps = sorted(set().union(*(_caps(c) for c in specs))) if specs else []
+    if caps:
+        sc["capabilities"] = {"add": caps}
+    return {"securityContext": sc} if sc else {}
+
+
 def _container_checks(pair: ObjectPair, new: Container, old: Container | None,
-                      head_pod: dict, base_pod: dict) -> Iterator[Finding]:
-    c, o = new.spec, (old.spec if old else {})
+                      head_pod: dict, base_pod: dict, fallback: dict) -> Iterator[Finding]:
+    c, o = new.spec, (old.spec if old else fallback)
     sc = f"{new.path}.securityContext"
 
     if get(c, "securityContext.privileged") is True and get(o, "securityContext.privileged") is not True:
@@ -115,7 +132,7 @@ def _container_checks(pair: ObjectPair, new: Container, old: Container | None,
 
 
 def _pod_checks(pair: ObjectPair, head_pod: dict, base_pod: dict) -> Iterator[Finding]:
-    base_path = pod_spec_path(pair.kind)
+    base_path = pod_spec_path(pair.head)
     for field, what in HOST_NAMESPACES.items():
         if head_pod.get(field) is True and base_pod.get(field) is not True:
             yield finding(
@@ -153,15 +170,14 @@ def _pod_checks(pair: ObjectPair, head_pod: dict, base_pod: dict) -> Iterator[Fi
 
 
 def check(ctx: Context) -> Iterator[Finding]:
-    for pair in ctx.in_head(*WORKLOAD_KINDS):
-        if pair.base == pair.head:
-            continue
+    for pair in ctx.workloads():
         head_pod = pod_spec(pair.head) or {}
         base_pod = pod_spec(pair.base) or {}
         yield from _pod_checks(pair, head_pod, base_pod)
         old_containers = containers(pair.base)
+        fallback = _most_permissive(old_containers, base_pod)
         for key, new in containers(pair.head).items():
-            yield from _container_checks(pair, new, old_containers.get(key), head_pod, base_pod)
+            yield from _container_checks(pair, new, old_containers.get(key), head_pod, base_pod, fallback)
 
 
 RULES = (check,)

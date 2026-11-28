@@ -3,14 +3,14 @@
 from __future__ import annotations
 
 from ..model import Finding, Severity
-from .catalog import INERT, STATEFUL, TRAFFIC, is_dns_record
+from .catalog import INERT, STATEFUL, STATEFUL_SEVERITY, TRAFFIC, is_dns_record
 from .checks import DELETE_CHECK_TYPES
 from .plan import ACTION_REASONS, PlannedChange
 from .values import render_path
 
 
 def _replace_evidence(ch: PlannedChange) -> list[str]:
-    evidence = [f"{ch.transition(p)} (forces replacement)" for p in ch.replace_paths]
+    evidence = [ch.replace_line(p) for p in ch.replace_paths]
     reason = ACTION_REASONS.get(ch.action_reason or "")
     if reason and not (ch.action_reason == "replace_because_cannot_update" and evidence):
         evidence.append(f"reason: {reason}")
@@ -33,9 +33,21 @@ def _forced_by(ch: PlannedChange) -> str:
 
 def data_loss(ch: PlannedChange) -> list[Finding]:
     """TF001: a stateful resource is destroyed or replaced."""
-    if ch.type not in STATEFUL or ch.action not in ("delete", "replace") or ch.deposed:
+    if ch.type not in STATEFUL or ch.action not in ("delete", "replace"):
         return []
     noun, note = STATEFUL[ch.type]
+    severity = STATEFUL_SEVERITY.get(ch.type, Severity.CRITICAL)
+    if ch.deposed:
+        if ch.action != "delete":
+            return []
+        return [Finding(
+            rule_id="TF001", severity=min(severity, Severity.HIGH), category="data-loss", address=ch.address,
+            title=f"Old copy of a {noun.lower()} will be destroyed (data loss)",
+            detail=("This is the old copy left by a failed create_before_destroy replacement. It may still hold "
+                    "data that was never copied to the new object; destroying it deletes that data."),
+            evidence=[f"deposed object {ch.deposed} will be destroyed"],
+            remediation=("Check whether the old copy still holds data the new one lacks, and back it up or "
+                         "migrate it before applying."))]
     if ch.action == "replace":
         title = f"{noun} will be destroyed and recreated (data loss)"
         detail = (f"Terraform will replace {ch.address}{_forced_by(ch)}. The new resource starts empty; "
@@ -55,7 +67,7 @@ def data_loss(ch: PlannedChange) -> list[Finding]:
                        "use a removed block with destroy = false. Take a backup before deleting on purpose.")
     if note:
         detail += " " + note
-    return [Finding(rule_id="TF001", severity=Severity.CRITICAL, category="data-loss", address=ch.address,
+    return [Finding(rule_id="TF001", severity=severity, category="data-loss", address=ch.address,
                     title=title, detail=detail, evidence=evidence, remediation=remediation)]
 
 

@@ -124,7 +124,8 @@ Values are read from `BeforeContext`/`AfterContext` (the resource's full propert
 
 Findings end up in pull request comments, so values are filtered before they are printed:
 
-- Properties whose names look secret (`MasterUserPassword`, `SecretString`, `Password`, `Token`, `PrivateKey`, `UserData`, `KeyMaterial`, `PreSharedKey` …) are shown as `(sensitive)`.
+- Properties whose names look secret (`MasterUserPassword`, `SecretString`, `Password`, `Token`, `PrivateKey`, `UserData`, `KeyMaterial`, `PreSharedKey`, `ConnectionString`, `DatabaseUrl`, `Environment` …) are shown as `(sensitive)`.
+- For properties that require recreation, values are printed only for identifier-like properties (`Engine`, `EngineVersion`, `DBInstanceClass`, `AvailabilityZone`, names, ports, CIDRs, numbers, booleans) and only when they do not look like a URL, connection string, token or key. Anything else is reported as `<Property> changed (requires recreation: …)`.
 - Values CloudFormation masks (`****`, used for `NoEcho` parameters) are shown as `(sensitive)`, and `{{resolve:...}}` dynamic references as `(dynamic reference)`.
 - `{{changeSet:KNOWN_AFTER_APPLY}}` placeholders are shown as `(known after apply)`.
 - Long values are cut at 80 characters, and nested objects are collapsed to `{n keys}`.

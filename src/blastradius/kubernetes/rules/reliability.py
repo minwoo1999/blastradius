@@ -6,7 +6,7 @@ from collections.abc import Iterator
 
 from ...model import Finding, Severity
 from ..paths import ABSENT, describe, get
-from ..podspec import WORKLOAD_KINDS, containers, pod_spec, pod_spec_path
+from ..podspec import containers, pod_spec, pod_spec_path
 from .base import Context, finding
 
 RULE_ID = "K8S020"
@@ -35,9 +35,7 @@ def _floating_tag(image: object) -> bool:
 
 
 def _containers(ctx: Context) -> Iterator[Finding]:
-    for pair in ctx.in_head(*WORKLOAD_KINDS):
-        if pair.base == pair.head:
-            continue
+    for pair in ctx.workloads():
         old_all = containers(pair.base, ("initContainers", "containers"))
         for key, new in containers(pair.head, ("initContainers", "containers")).items():
             old = old_all.get(key)
@@ -76,7 +74,7 @@ def _containers(ctx: Context) -> Iterator[Finding]:
 
 
 def _grace_period(ctx: Context) -> Iterator[Finding]:
-    for pair in ctx.updated(*WORKLOAD_KINDS):
+    for pair in ctx.workloads(updated_only=True):
         old = (pod_spec(pair.base) or {}).get("terminationGracePeriodSeconds", 30)
         new = (pod_spec(pair.head) or {}).get("terminationGracePeriodSeconds", 30)
         if new == 0 and old != 0:
@@ -84,7 +82,7 @@ def _grace_period(ctx: Context) -> Iterator[Finding]:
                 RULE_ID, Severity.LOW, CATEGORY, pair.address, "terminationGracePeriodSeconds drops to 0",
                 detail="Pods are killed immediately on shutdown, so in-flight requests fail and data may not be "
                        "flushed.",
-                evidence=[describe(f"{pod_spec_path(pair.kind)}.terminationGracePeriodSeconds", old, new)],
+                evidence=[describe(f"{pod_spec_path(pair.head)}.terminationGracePeriodSeconds", old, new)],
                 remediation="Give the process time to drain (the default is 30 seconds).",
             )
 
@@ -99,4 +97,45 @@ def _pdb_deleted(ctx: Context) -> Iterator[Finding]:
         )
 
 
-RULES = (_containers, _grace_period, _pdb_deleted)
+def _disruption_allowance(value: object) -> tuple[str, float] | None:
+    """("count", n) or ("percent", p) for an int-or-percent PDB field; None when unset or unparseable."""
+    if isinstance(value, bool) or value is None:
+        return None
+    if isinstance(value, int):
+        return ("count", float(value))
+    if isinstance(value, str):
+        text = value.strip()
+        try:
+            if text.endswith("%"):
+                return ("percent", float(text[:-1]))
+            return ("count", float(int(text)))
+        except ValueError:
+            return None
+    return None
+
+
+def _pdb_loosened(ctx: Context) -> Iterator[Finding]:
+    for pair in ctx.updated("PodDisruptionBudget"):
+        evidence = []
+        old_min = _disruption_allowance(get(pair.base, "spec.minAvailable"))
+        new_min = _disruption_allowance(get(pair.head, "spec.minAvailable"))
+        if old_min and new_min and new_min[1] == 0 and old_min[1] > 0:
+            evidence.append(describe("spec.minAvailable", get(pair.base, "spec.minAvailable"),
+                                     get(pair.head, "spec.minAvailable")))
+        old_max = _disruption_allowance(get(pair.base, "spec.maxUnavailable"))
+        new_max = _disruption_allowance(get(pair.head, "spec.maxUnavailable"))
+        if old_max and new_max and old_max[0] == new_max[0] and new_max[1] > old_max[1]:
+            evidence.append(describe("spec.maxUnavailable", get(pair.base, "spec.maxUnavailable"),
+                                     get(pair.head, "spec.maxUnavailable")))
+        if evidence:
+            yield finding(
+                RULE_ID, Severity.MEDIUM, CATEGORY, pair.address, "PodDisruptionBudget allows more pods down at once",
+                detail="Node drains, autoscaler scale-downs and cluster upgrades may now evict more replicas of the "
+                       "protected workload at the same time (minAvailable 0 protects nothing).",
+                evidence=evidence,
+                remediation="Keep the previous budget unless the workload can serve with fewer replicas; to unblock "
+                            "a stuck drain, add replicas rather than loosening the budget.",
+            )
+
+
+RULES = (_containers, _grace_period, _pdb_deleted, _pdb_loosened)

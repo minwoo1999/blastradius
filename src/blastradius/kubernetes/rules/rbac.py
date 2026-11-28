@@ -7,7 +7,7 @@ from dataclasses import dataclass
 
 from ...model import Finding, Severity
 from ..objects import ObjectPair
-from ..paths import get
+from ..paths import get, short
 from .base import Context, finding
 
 RULE_ID = "K8S011"
@@ -25,8 +25,21 @@ SENSITIVE_SUBRESOURCES = {
     "nodes/proxy": "reach the kubelet API (and exec into pods) on every node",
     "serviceaccounts/token": "mint tokens for service accounts",
 }
-PUBLIC_SUBJECTS = frozenset({"system:anonymous", "system:unauthenticated", "system:authenticated"})
+ANONYMOUS_SUBJECTS = frozenset({"system:anonymous", "system:unauthenticated"})
+PUBLIC_SUBJECTS = ANONYMOUS_SUBJECTS | {"system:authenticated"}
 ADMIN_ROLES = frozenset({"cluster-admin"})
+# Built-in ClusterRoles that only expose discovery / self-review information; Kubernetes itself binds
+# them to system:authenticated (and public-info-viewer to system:unauthenticated).
+DISCOVERY_ROLES = frozenset({"system:discovery", "system:basic-user", "system:public-info-viewer"})
+WRITE_ROLES = frozenset({"cluster-admin", "admin", "edit"})
+WRITE_VERBS = frozenset({"create", "update", "patch", "delete", "deletecollection", "*"})
+AGGREGATE_LABEL = "aggregate-to-"
+
+
+def _strings(value: object) -> list[str]:
+    if isinstance(value, str):
+        return [value]
+    return [str(v) for v in value if v is not None] if isinstance(value, list) else []
 
 
 def _atoms(rules: object) -> set[Atom]:
@@ -35,9 +48,9 @@ def _atoms(rules: object) -> set[Atom]:
         if not isinstance(rule, dict):
             continue
         named = bool(rule.get("resourceNames"))
-        for group in rule.get("apiGroups") or [""]:
-            for resource in rule.get("resources") or []:
-                for verb in rule.get("verbs") or []:
+        for group in _strings(rule.get("apiGroups")) or [""]:
+            for resource in _strings(rule.get("resources")):
+                for verb in _strings(rule.get("verbs")):
                     out.add((str(group), str(resource), str(verb).lower(), named))
     return out
 
@@ -134,6 +147,19 @@ def _is_admin(obj: dict | None) -> bool:
     return get(obj, "roleRef.kind") == "ClusterRole" and get(obj, "roleRef.name") in ADMIN_ROLES
 
 
+def _public_severity(subject: str, binding: dict | None) -> Severity:
+    """How bad binding ``subject`` (a public group) to the binding's role is."""
+    builtin = get(binding, "roleRef.kind") == "ClusterRole"
+    role = get(binding, "roleRef.name") if builtin else None
+    if role in WRITE_ROLES:
+        return Severity.CRITICAL
+    if role in DISCOVERY_ROLES:
+        return Severity.MEDIUM
+    if role == "view":
+        return Severity.CRITICAL if subject in ANONYMOUS_SUBJECTS else Severity.MEDIUM
+    return Severity.CRITICAL
+
+
 def _binding_findings(pair: ObjectPair) -> Iterator[Finding]:
     old = _subjects(pair.base)
     added = sorted(_subjects(pair.head) - old)
@@ -151,8 +177,9 @@ def _binding_findings(pair: ObjectPair) -> Iterator[Finding]:
             )
     public = [s for s in added if s[1] in PUBLIC_SUBJECTS]
     if public:
+        severity = max(_public_severity(s[1], pair.head) for s in public)
         yield finding(
-            RULE_ID, Severity.CRITICAL, CATEGORY, pair.address,
+            RULE_ID, severity, CATEGORY, pair.address,
             f"{pair.kind} grants permissions to anonymous or all authenticated users",
             detail="system:anonymous and system:unauthenticated include unauthenticated requests; "
                    "system:authenticated includes every account in the cluster and, on some providers, any "
@@ -163,9 +190,59 @@ def _binding_findings(pair: ObjectPair) -> Iterator[Finding]:
         )
 
 
+def _aggregate_labels(obj: dict | None) -> set[str]:
+    labels = get(obj, "metadata.labels")
+    if not isinstance(labels, dict):
+        return set()
+    return {str(k) for k, v in labels.items() if AGGREGATE_LABEL in str(k) and str(v).lower() == "true"}
+
+
+def _selectors(obj: dict | None) -> list[str]:
+    raw = get(obj, "aggregationRule.clusterRoleSelectors")
+    if not isinstance(raw, list):
+        return []
+    return sorted({short(s) for s in raw})
+
+
+def _is_wide(atom: Atom) -> bool:
+    return atom[2] in WRITE_VERBS or any(c.matches(atom) for c in ATOM_CHECKS)
+
+
+def _aggregation_findings(pair: ObjectPair) -> Iterator[Finding]:
+    new_labels = sorted(_aggregate_labels(pair.head) - _aggregate_labels(pair.base))
+    wide = sorted(a for a in _atoms(get(pair.head, "rules")) if _is_wide(a))
+    if new_labels and wide:
+        yield finding(
+            RULE_ID, Severity.HIGH, CATEGORY, pair.address,
+            "ClusterRole now aggregates its rules into other ClusterRoles",
+            detail="An aggregate-to-* label makes the controller copy this role's rules into every ClusterRole "
+                   "that selects the label (aggregate-to-view/edit/admin feed the built-in view, edit and admin "
+                   "roles). Every subject already bound to those roles gains these permissions, without any new "
+                   "binding in this change.",
+            evidence=[f"metadata.labels[{label}]: (unset) -> true" for label in new_labels]
+            + [_render(a) for a in wide],
+            remediation="Drop the label, or narrow the rules to what every holder of the aggregating role "
+                        "should have. Grant broader access with a dedicated role and binding instead.",
+        )
+    added = sorted(set(_selectors(pair.head)) - set(_selectors(pair.base)))
+    if added:
+        yield finding(
+            RULE_ID, Severity.HIGH, CATEGORY, pair.address,
+            "ClusterRole now aggregates rules from other ClusterRoles",
+            detail="With aggregationRule the controller fills this role with the rules of every ClusterRole whose "
+                   "labels match the selectors, including roles created later by other charts or operators. "
+                   "Subjects bound to it gain whatever those roles allow.",
+            evidence=[f"aggregationRule.clusterRoleSelectors: +{sel}" for sel in added],
+            remediation="Prefer an explicit rules list. If aggregation is needed, use a label specific to this "
+                        "role so unrelated ClusterRoles cannot match it.",
+        )
+
+
 def check(ctx: Context) -> Iterator[Finding]:
     for pair in ctx.in_head("Role", "ClusterRole"):
         yield from _role_findings(pair)
+    for pair in ctx.in_head("ClusterRole"):
+        yield from _aggregation_findings(pair)
     for pair in ctx.in_head("RoleBinding", "ClusterRoleBinding"):
         yield from _binding_findings(pair)
 
