@@ -42,19 +42,21 @@ class Config:
         severity = {str(k): Severity.parse(str(v)) for k, v in (raw.get("severity") or {}).items()}
         return cls(fail_on=fail_on, ignore=ignore, severity=severity)
 
-    def _ignored(self, rule_id: str, address: str) -> bool:
+    def _ignored(self, rule_id: str, address: str, stack: str = "") -> bool:
+        # With several stacks the address is "<stack>: <address>"; a glob may match either form.
+        bare = address[len(stack) + 2:] if stack and address.startswith(f"{stack}: ") else address
         for entry in self.ignore:
             rule, _, pattern = entry.partition(":")
             if rule != rule_id:
                 continue
-            if not pattern or fnmatch(address, pattern):
+            if not pattern or fnmatch(address, pattern) or fnmatch(bare, pattern):
                 return True
         return False
 
     def apply(self, report: Report) -> Report:
         kept = []
         for f in report.findings:
-            if self._ignored(f.rule_id, f.address):
+            if self._ignored(f.rule_id, f.address, f.stack):
                 continue
             if f.rule_id in self.severity:
                 f.severity = self.severity[f.rule_id]

@@ -70,7 +70,28 @@ helm template app ./charts/app        > head.yaml
 blastradius kubernetes --base base.yaml --head head.yaml --fail-on high
 ```
 
-Output formats: `--format text` (default), `markdown` (PR comment) and `json` (for other tools). Exit codes: `0` ok, `1` a finding reached `--fail-on`, `2` input or usage error.
+Output formats: `--format text` (default), `markdown` (PR comment), `json` (for other tools) and `sarif` (GitHub code scanning). `--quiet` prints nothing when there are no findings; the exit code and any `--output` file are unchanged. Exit codes: `0` ok, `1` a finding reached `--fail-on`, `2` input or usage error.
+
+### Several plans: monorepos, Terragrunt, OpenTofu
+
+Pass several plan files, or a directory to search for them, and get one report:
+
+```bash
+blastradius terraform stacks/prod/plan.json stacks/dev/plan.json
+blastradius terraform stacks/            # every *.json below it that is a plan
+```
+
+Directories are searched recursively; JSON files that are not plans and hidden folders such as `.terraform/` and `.terragrunt-cache/` are skipped. With more than one plan, each address is prefixed with its stack, the plan's directory (or its file name when several plans share a directory), for example `stacks/prod: aws_db_instance.main`, and the markdown report adds a per-stack table. `--ignore` globs match addresses with or without the stack prefix.
+
+Terragrunt: have it write one JSON plan per unit into a separate directory, then point blastradius at that directory.
+
+```bash
+terragrunt run-all plan --terragrunt-out-dir "$PWD/.plans" --terragrunt-json-out-dir "$PWD/plans"
+# newer CLI: terragrunt run --all plan --out-dir "$PWD/.plans" --json-out-dir "$PWD/plans"
+blastradius terraform plans/
+```
+
+OpenTofu: `tofu show -json plan.out` produces the same format, so `blastradius terraform` reads it as is.
 
 ## GitHub Action
 
@@ -95,21 +116,48 @@ jobs:
           fail-on: high
 ```
 
-The action posts one comment per PR (and per `comment-key`) and updates it on every push instead of adding new ones. It also writes the report to the job summary and exposes `max-severity`, `findings-count` and `report-path` outputs.
+The action posts one comment per PR (and per `comment-key`) and updates it on every push instead of adding new ones. It also writes the report to the job summary and exposes `max-severity`, `findings-count`, `report-path` and `sarif-path` outputs.
 
 Ready-to-copy workflows: [Terraform](examples/terraform-pr.yml) · [Helm](examples/helm-pr.yml) · [Kustomize](examples/kustomize-pr.yml).
 
 | Input | Default | |
 |---|---|---|
 | `mode` | (required) | `terraform` or `kubernetes` |
-| `plan` | | plan JSON path (terraform) |
+| `plan` | | plan JSON paths or directories, separated by spaces or newlines (terraform) |
 | `base`, `head` | | rendered manifests, file or directory (kubernetes) |
 | `fail-on` | `high` | `info` … `critical`, or `none` to never fail |
 | `comment` | `true` | keep a sticky PR comment |
 | `comment-key` | mode | lets several runs (e.g. per stack) coexist in one PR |
 | `config` | | path to `.blastradius.yml` |
+| `sarif` | `false` | also write a SARIF file and set the `sarif-path` output |
 | `explain` | `false` | add an AI-written summary (see below) |
 | `openai-api-key`, `model` | | used only with `explain` |
+
+### Code scanning (SARIF)
+
+With `sarif: true` the action also writes a SARIF 2.1.0 file. Upload it yourself so findings show up in the Security tab and as alerts on the pull request:
+
+```yaml
+    permissions:
+      contents: read
+      pull-requests: write
+      security-events: write
+    steps:
+      # ... produce plan.json as above
+      - id: blastradius
+        uses: minwoo1999/blastradius@main
+        with:
+          mode: terraform
+          plan: plan.json
+          sarif: true
+      - if: always() && steps.blastradius.outputs.sarif-path != ''
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: ${{ steps.blastradius.outputs.sarif-path }}
+          category: blastradius-terraform
+```
+
+Findings have no line numbers, so each alert points at line 1 of the plan file (or the `head` manifests in kubernetes mode) and names the resource address. Fingerprints are built from the rule id, address and title, so an unchanged finding stays one alert across pushes. Severities map to `error` (critical, high), `warning` (medium) and `note` (low, info); security findings also carry a `security-severity` score. From the command line: `blastradius terraform plan.json --format sarif -o blastradius.sarif`.
 
 ## Rules
 
@@ -180,10 +228,8 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for how to add a rule. False positives ar
 
 ## Roadmap
 
-- OpenTofu and Terragrunt run-all plans
 - CDK (`cdk diff`) and CloudFormation change sets
 - Argo CD / Flux live-state diff instead of base-branch rendering
-- SARIF output for code scanning
 - More provider catalogs (Oracle, Alibaba, Cloudflare)
 
 ## License

@@ -6,7 +6,7 @@ import pytest
 
 from blastradius.config import Config
 from blastradius.model import Finding, Report, ResourceChange, Severity
-from blastradius.report import comment_marker, render_json, render_markdown, render_text
+from blastradius.report import RenderContext, comment_marker, render_json, render_markdown, render_text
 
 
 def _report() -> Report:
@@ -98,3 +98,18 @@ def test_config_missing_explicit_file_errors(tmp_path):
 def test_config_default_absent_is_empty(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     assert Config.load(None) == Config()
+
+
+def test_markdown_title_from_context():
+    md = render_markdown(_report(), RenderContext(title="prod plan"))
+    assert "### prod plan" in md
+    assert "### blastradius" not in md
+
+
+def test_single_input_json_has_no_stack_fields():
+    r = _report()
+    r.inputs = {"": "plan.json"}
+    d = json.loads(render_json(r))
+    assert "inputs" not in d and "stacks" not in d
+    assert all("stack" not in c for c in d["changes"] + d["findings"])
+    assert r.stacks == []

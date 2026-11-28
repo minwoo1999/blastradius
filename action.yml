@@ -10,7 +10,7 @@ inputs:
     description: "terraform or kubernetes"
     required: true
   plan:
-    description: "Terraform mode: path to the plan JSON (terraform show -json plan.out)"
+    description: "Terraform mode: plan JSON paths (terraform or tofu show -json plan.out) or directories to search for plans, separated by spaces or newlines. Several plans are merged into one report."
     required: false
     default: ""
   base:
@@ -49,6 +49,10 @@ inputs:
     description: "Identifies the sticky comment. Use different keys to keep several reports in one pull request. Defaults to the mode."
     required: false
     default: ""
+  sarif:
+    description: "Also write a SARIF 2.1.0 file for GitHub code scanning and expose its path as the sarif-path output"
+    required: false
+    default: "false"
   title:
     description: "Heading for the report"
     required: false
@@ -72,6 +76,9 @@ outputs:
   report-path:
     description: "Path to the markdown report"
     value: ${{ steps.run.outputs.report-path }}
+  sarif-path:
+    description: "Path to the SARIF file when sarif is true, otherwise empty"
+    value: ${{ steps.run.outputs.sarif-path }}
 
 runs:
   using: composite
@@ -101,23 +108,30 @@ runs:
         IN_MODEL: ${{ inputs.model }}
         IN_CONFIG: ${{ inputs.config }}
         IN_TITLE: ${{ inputs.title }}
+        IN_SARIF: ${{ inputs.sarif }}
         OPENAI_API_KEY: ${{ inputs.openai-api-key }}
         RUNNER_TEMP_DIR: ${{ runner.temp }}
       run: |
         set -euo pipefail
-        report="$RUNNER_TEMP_DIR/blastradius-${IN_MODE}-$$.md"
-        json="$RUNNER_TEMP_DIR/blastradius-${IN_MODE}-$$.json"
-
         case "$IN_MODE" in
           terraform)
-            [ -n "$IN_PLAN" ] || { echo "::error::input 'plan' is required in terraform mode"; exit 1; }
-            args=(terraform "$IN_PLAN") ;;
+            # Paths are split on spaces and newlines; read -a does not expand globs.
+            read -r -d '' -a plans <<< "$IN_PLAN" || true
+            [ "${#plans[@]}" -gt 0 ] || { echo "::error::input 'plan' is required in terraform mode"; exit 1; }
+            args=(terraform "${plans[@]}") ;;
           kubernetes)
             { [ -n "$IN_BASE" ] && [ -n "$IN_HEAD" ]; } || { echo "::error::inputs 'base' and 'head' are required in kubernetes mode"; exit 1; }
             args=(kubernetes --base "$IN_BASE" --head "$IN_HEAD") ;;
           *)
             echo "::error::input 'mode' must be terraform or kubernetes"; exit 1 ;;
         esac
+        case "$IN_SARIF" in
+          true|false) ;;
+          *) echo "::error::input 'sarif' must be true or false"; exit 1 ;;
+        esac
+        report="$RUNNER_TEMP_DIR/blastradius-${IN_MODE}-$$.md"
+        json="$RUNNER_TEMP_DIR/blastradius-${IN_MODE}-$$.json"
+        sarif=""
 
         common=()
         [ -n "$IN_CONFIG" ] && common+=(--config "$IN_CONFIG")
@@ -138,8 +152,13 @@ runs:
           echo "::error::blastradius failed with a tool error (exit $rc); see the log above"
           exit 1
         fi
-        # Second pass without --explain: the JSON is only used for severity and count.
-        blastradius "${args[@]}" "${common[@]}" --format json --output "$json" || true
+        # Extra passes without --explain. Exit 1 only means "risk found" and is handled by rc above.
+        extra() { local code=0; blastradius "${args[@]}" "${common[@]}" "$@" || code=$?; [ "$code" -lt 2 ]; }
+        extra --format json --output "$json"
+        if [ "$IN_SARIF" = "true" ]; then
+          sarif="$RUNNER_TEMP_DIR/blastradius-${IN_MODE}-$$.sarif"
+          extra --format sarif --output "$sarif"
+        fi
 
         max="$(jq -r '.max_severity // "none"' "$json")"
         count="$(jq -r '.findings | length' "$json")"
@@ -147,6 +166,7 @@ runs:
           echo "max-severity=$max"
           echo "findings-count=$count"
           echo "report-path=$report"
+          echo "sarif-path=$sarif"
           echo "exit-code=$rc"
         } >> "$GITHUB_OUTPUT"
 
