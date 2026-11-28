@@ -1,0 +1,79 @@
+{
+  "Changes": [
+    {
+      "Type": "Resource",
+      "HookInvocationCount": 0,
+      "ResourceChange": {
+        "Action": "Modify",
+        "LogicalResourceId": "AppInstance",
+        "PhysicalResourceId": "i-0cc7856a36315e62b",
+        "ResourceType": "AWS::EC2::Instance",
+        "Replacement": "Conditional",
+        "Scope": [
+          "Properties"
+        ],
+        "Details": [
+          {
+            "Target": {
+              "Attribute": "Properties",
+              "Name": "InstanceType",
+              "RequiresRecreation": "Conditionally",
+              "Path": "/Properties/InstanceType",
+              "AttributeChangeType": "Modify",
+              "BeforeValue": "t3.micro",
+              "AfterValue": "m7g.large"
+            },
+            "Evaluation": "Static",
+            "ChangeSource": "DirectModification"
+          }
+        ],
+        "BeforeContext": "{\"Properties\":{\"InstanceType\":\"t3.micro\",\"ImageId\":\"ami-0abc\"}}",
+        "AfterContext": "{\"Properties\":{\"InstanceType\":\"m7g.large\",\"ImageId\":\"ami-0abc\"}}"
+      }
+    },
+    {
+      "Type": "Resource",
+      "HookInvocationCount": 0,
+      "ResourceChange": {
+        "Action": "Modify",
+        "LogicalResourceId": "SessionsTable",
+        "PhysicalResourceId": "app-sessions",
+        "ResourceType": "AWS::DynamoDB::Table",
+        "Replacement": "Conditional",
+        "Scope": [
+          "Properties"
+        ],
+        "Details": [
+          {
+            "Target": {
+              "Attribute": "Properties",
+              "Name": "TableName",
+              "RequiresRecreation": "Always",
+              "Path": "/Properties/TableName",
+              "AttributeChangeType": "Modify"
+            },
+            "Evaluation": "Dynamic",
+            "ChangeSource": "ResourceReference",
+            "CausingEntity": "NamePrefix"
+          }
+        ]
+      }
+    }
+  ],
+  "ChangeSetName": "blastradius-cond",
+  "ChangeSetId": "arn:aws:cloudformation:ap-northeast-2:123456789012:changeSet/blastradius-cond/9f8e7d6c-1111-22b3-c456-00def0def000",
+  "StackId": "arn:aws:cloudformation:ap-northeast-2:123456789012:stack/AppStack/1a2345b6-0000-00a0-a123-00abc0abc000",
+  "StackName": "AppStack",
+  "Parameters": [],
+  "CreationTime": "2026-11-28T03:12:45.123000+00:00",
+  "ExecutionStatus": "AVAILABLE",
+  "Status": "CREATE_COMPLETE",
+  "NotificationARNs": [],
+  "RollbackConfiguration": {},
+  "Capabilities": [
+    "CAPABILITY_IAM",
+    "CAPABILITY_NAMED_IAM"
+  ],
+  "Tags": [],
+  "IncludeNestedStacks": false
+}

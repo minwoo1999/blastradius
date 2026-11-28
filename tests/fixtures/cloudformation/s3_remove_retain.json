@@ -1,0 +1,62 @@
+{
+  "Changes": [
+    {
+      "Type": "Resource",
+      "HookInvocationCount": 0,
+      "ResourceChange": {
+        "Action": "Remove",
+        "LogicalResourceId": "AssetsBucket",
+        "PhysicalResourceId": "shop-prd-assets",
+        "ResourceType": "AWS::S3::Bucket",
+        "Scope": [],
+        "Details": [],
+        "PolicyAction": "Retain",
+        "BeforeContext": "{\"Properties\":{\"BucketName\":\"shop-prd-assets\",\"VersioningConfiguration\":{\"Status\":\"Enabled\"}},\"DeletionPolicy\":\"Retain\"}"
+      }
+    },
+    {
+      "Type": "Resource",
+      "HookInvocationCount": 0,
+      "ResourceChange": {
+        "Action": "Remove",
+        "LogicalResourceId": "LogsBucket",
+        "PhysicalResourceId": "shop-prd-logs",
+        "ResourceType": "AWS::S3::Bucket",
+        "Scope": [],
+        "Details": [],
+        "PolicyAction": "Delete",
+        "BeforeContext": "{\"Properties\":{\"BucketName\":\"shop-prd-logs\"}}"
+      }
+    },
+    {
+      "Type": "Resource",
+      "HookInvocationCount": 0,
+      "ResourceChange": {
+        "Action": "Remove",
+        "LogicalResourceId": "AssetsAlias",
+        "PhysicalResourceId": "assets.example.com",
+        "ResourceType": "AWS::Route53::RecordSet",
+        "Scope": [],
+        "Details": [],
+        "PolicyAction": "Delete",
+        "BeforeContext": "{\"Properties\":{\"Name\":\"assets.example.com.\",\"Type\":\"CNAME\",\"TTL\":\"300\",\"ResourceRecords\":[\"d111111abcdef8.cloudfront.net\"],\"HostedZoneId\":\"Z0123456789ABC\"}}"
+      }
+    }
+  ],
+  "ChangeSetName": "blastradius-s3",
+  "ChangeSetId": "arn:aws:cloudformation:ap-northeast-2:123456789012:changeSet/blastradius-s3/9f8e7d6c-1111-22b3-c456-00def0def000",
+  "StackId": "arn:aws:cloudformation:ap-northeast-2:123456789012:stack/AssetsStack/1a2345b6-0000-00a0-a123-00abc0abc000",
+  "StackName": "AssetsStack",
+  "Parameters": [],
+  "CreationTime": "2026-11-28T03:12:45.123000+00:00",
+  "ExecutionStatus": "AVAILABLE",
+  "Status": "CREATE_COMPLETE",
+  "NotificationARNs": [],
+  "RollbackConfiguration": {},
+  "Capabilities": [
+    "CAPABILITY_IAM",
+    "CAPABILITY_NAMED_IAM"
+  ],
+  "Tags": [],
+  "IncludeNestedStacks": false
+}

@@ -1,0 +1,68 @@
+{
+  "Changes": [
+    {
+      "Type": "Resource",
+      "HookInvocationCount": 0,
+      "ResourceChange": {
+        "Action": "Add",
+        "LogicalResourceId": "HandlerServiceRole1A2B3C4D",
+        "ResourceType": "AWS::IAM::Role",
+        "Scope": [],
+        "Details": [],
+        "AfterContext": "{\"Properties\":{\"AssumeRolePolicyDocument\":{\"Version\":\"2012-10-17\",\"Statement\":[{\"Effect\":\"Allow\",\"Principal\":{\"Service\":\"lambda.amazonaws.com\"},\"Action\":\"sts:AssumeRole\"}]},\"ManagedPolicyArns\":[\"arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole\"]}}"
+      }
+    },
+    {
+      "Type": "Resource",
+      "HookInvocationCount": 0,
+      "ResourceChange": {
+        "Action": "Add",
+        "LogicalResourceId": "Handler886CB40B",
+        "ResourceType": "AWS::Lambda::Function",
+        "Scope": [],
+        "Details": [],
+        "AfterContext": "{\"Properties\":{\"Runtime\":\"python3.12\",\"Handler\":\"index.handler\",\"Role\":\"{{changeSet:KNOWN_AFTER_APPLY}}\"}}"
+      }
+    },
+    {
+      "Type": "Resource",
+      "HookInvocationCount": 0,
+      "ResourceChange": {
+        "Action": "Add",
+        "LogicalResourceId": "WebSg",
+        "ResourceType": "AWS::EC2::SecurityGroup",
+        "Scope": [],
+        "Details": [],
+        "AfterContext": "{\"Properties\":{\"GroupDescription\":\"web\",\"VpcId\":\"vpc-0abc1234\",\"SecurityGroupIngress\":[{\"IpProtocol\":\"tcp\",\"FromPort\":443,\"ToPort\":443,\"CidrIp\":\"0.0.0.0/0\"}]}}"
+      }
+    },
+    {
+      "Type": "Resource",
+      "HookInvocationCount": 0,
+      "ResourceChange": {
+        "Action": "Add",
+        "LogicalResourceId": "DataBucketE3889A50",
+        "ResourceType": "AWS::S3::Bucket",
+        "Scope": [],
+        "Details": [],
+        "AfterContext": "{\"Properties\":{\"PublicAccessBlockConfiguration\":{\"BlockPublicAcls\":true,\"BlockPublicPolicy\":true,\"IgnorePublicAcls\":true,\"RestrictPublicBuckets\":true}}}"
+      }
+    }
+  ],
+  "ChangeSetName": "blastradius-clean",
+  "ChangeSetId": "arn:aws:cloudformation:ap-northeast-2:123456789012:changeSet/blastradius-clean/9f8e7d6c-1111-22b3-c456-00def0def000",
+  "StackId": "arn:aws:cloudformation:ap-northeast-2:123456789012:stack/NewStack/1a2345b6-0000-00a0-a123-00abc0abc000",
+  "StackName": "NewStack",
+  "Parameters": [],
+  "CreationTime": "2026-11-28T03:12:45.123000+00:00",
+  "ExecutionStatus": "AVAILABLE",
+  "Status": "CREATE_COMPLETE",
+  "NotificationARNs": [],
+  "RollbackConfiguration": {},
+  "Capabilities": [
+    "CAPABILITY_IAM",
+    "CAPABILITY_NAMED_IAM"
+  ],
+  "Tags": [],
+  "IncludeNestedStacks": false
+}

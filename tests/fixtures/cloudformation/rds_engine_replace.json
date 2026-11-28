@@ -1,0 +1,78 @@
+{
+  "Changes": [
+    {
+      "Type": "Resource",
+      "HookInvocationCount": 0,
+      "ResourceChange": {
+        "Action": "Modify",
+        "LogicalResourceId": "OrdersDb1A2B3C4D",
+        "PhysicalResourceId": "ordersstack-ordersdb1a2b3c4d-x1y2z3",
+        "ResourceType": "AWS::RDS::DBInstance",
+        "Replacement": "True",
+        "Scope": [
+          "Properties"
+        ],
+        "PolicyAction": "ReplaceAndDelete",
+        "Details": [
+          {
+            "Target": {
+              "Attribute": "Properties",
+              "Name": "Engine",
+              "RequiresRecreation": "Always",
+              "Path": "/Properties/Engine",
+              "AttributeChangeType": "Modify",
+              "BeforeValue": "mysql",
+              "AfterValue": "postgres"
+            },
+            "Evaluation": "Static",
+            "ChangeSource": "DirectModification"
+          },
+          {
+            "Target": {
+              "Attribute": "Properties",
+              "Name": "EngineVersion",
+              "RequiresRecreation": "Conditionally",
+              "Path": "/Properties/EngineVersion",
+              "AttributeChangeType": "Modify",
+              "BeforeValue": "8.0.35",
+              "AfterValue": "16.4"
+            },
+            "Evaluation": "Static",
+            "ChangeSource": "DirectModification"
+          },
+          {
+            "Target": {
+              "Attribute": "Properties",
+              "Name": "MasterUserPassword",
+              "RequiresRecreation": "Never",
+              "Path": "/Properties/MasterUserPassword",
+              "AttributeChangeType": "Modify",
+              "BeforeValue": "hunter2-old-pass",
+              "AfterValue": "S3cr3t-Pa55w0rd!"
+            },
+            "Evaluation": "Static",
+            "ChangeSource": "DirectModification"
+          }
+        ],
+        "BeforeContext": "{\"Properties\":{\"Engine\":\"mysql\",\"EngineVersion\":\"8.0.35\",\"DBInstanceClass\":\"db.r6g.large\",\"AllocatedStorage\":\"100\",\"MasterUsername\":\"orders_admin\",\"MasterUserPassword\":\"hunter2-old-pass\",\"StorageEncrypted\":\"true\",\"MultiAZ\":\"true\",\"DeletionProtection\":false,\"BackupRetentionPeriod\":\"7\",\"DBSubnetGroupName\":\"orders-db-subnets\"}}",
+        "AfterContext": "{\"Properties\":{\"Engine\":\"postgres\",\"EngineVersion\":\"16.4\",\"DBInstanceClass\":\"db.r6g.large\",\"AllocatedStorage\":\"100\",\"MasterUsername\":\"orders_admin\",\"MasterUserPassword\":\"S3cr3t-Pa55w0rd!\",\"StorageEncrypted\":\"true\",\"MultiAZ\":\"true\",\"DeletionProtection\":false,\"BackupRetentionPeriod\":\"7\",\"DBSubnetGroupName\":\"orders-db-subnets\"}}"
+      }
+    }
+  ],
+  "ChangeSetName": "blastradius-rds",
+  "ChangeSetId": "arn:aws:cloudformation:ap-northeast-2:123456789012:changeSet/blastradius-rds/9f8e7d6c-1111-22b3-c456-00def0def000",
+  "StackId": "arn:aws:cloudformation:ap-northeast-2:123456789012:stack/OrdersStack/1a2345b6-0000-00a0-a123-00abc0abc000",
+  "StackName": "OrdersStack",
+  "Parameters": [],
+  "CreationTime": "2026-11-28T03:12:45.123000+00:00",
+  "ExecutionStatus": "AVAILABLE",
+  "Status": "CREATE_COMPLETE",
+  "NotificationARNs": [],
+  "RollbackConfiguration": {},
+  "Capabilities": [
+    "CAPABILITY_IAM",
+    "CAPABILITY_NAMED_IAM"
+  ],
+  "Tags": [],
+  "IncludeNestedStacks": false
+}

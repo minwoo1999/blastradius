@@ -1,0 +1,62 @@
+{
+  "Changes": [
+    {
+      "Type": "Resource",
+      "HookInvocationCount": 0,
+      "ResourceChange": {
+        "Action": "Modify",
+        "LogicalResourceId": "WebSg",
+        "PhysicalResourceId": "sg-0123456789abcdef0",
+        "ResourceType": "AWS::EC2::SecurityGroup",
+        "Replacement": "False",
+        "Scope": [
+          "Properties"
+        ],
+        "Details": [
+          {
+            "Target": {
+              "Attribute": "Properties",
+              "Name": "SecurityGroupIngress",
+              "RequiresRecreation": "Never",
+              "Path": "/Properties/SecurityGroupIngress/1",
+              "AttributeChangeType": "Add",
+              "AfterValue": "{\"IpProtocol\": \"tcp\", \"FromPort\": 22, \"ToPort\": 22, \"CidrIp\": \"0.0.0.0/0\", \"Description\": \"debug ssh\"}"
+            },
+            "Evaluation": "Static",
+            "ChangeSource": "DirectModification"
+          }
+        ],
+        "BeforeContext": "{\"Properties\":{\"GroupDescription\":\"web\",\"VpcId\":\"vpc-0abc1234\",\"SecurityGroupIngress\":[{\"IpProtocol\":\"tcp\",\"FromPort\":443,\"ToPort\":443,\"CidrIp\":\"0.0.0.0/0\"}]}}",
+        "AfterContext": "{\"Properties\":{\"GroupDescription\":\"web\",\"VpcId\":\"vpc-0abc1234\",\"SecurityGroupIngress\":[{\"IpProtocol\":\"tcp\",\"FromPort\":443,\"ToPort\":443,\"CidrIp\":\"0.0.0.0/0\"},{\"IpProtocol\":\"tcp\",\"FromPort\":22,\"ToPort\":22,\"CidrIp\":\"0.0.0.0/0\",\"Description\":\"debug ssh\"}]}}"
+      }
+    },
+    {
+      "Type": "Resource",
+      "HookInvocationCount": 0,
+      "ResourceChange": {
+        "Action": "Add",
+        "LogicalResourceId": "DbIngressFromWorld",
+        "ResourceType": "AWS::EC2::SecurityGroupIngress",
+        "Scope": [],
+        "Details": [],
+        "AfterContext": "{\"Properties\":{\"GroupId\":\"sg-0fedcba9876543210\",\"IpProtocol\":\"tcp\",\"FromPort\":\"5432\",\"ToPort\":\"5432\",\"CidrIpv6\":\"::/0\"}}"
+      }
+    }
+  ],
+  "ChangeSetName": "blastradius-sg",
+  "ChangeSetId": "arn:aws:cloudformation:ap-northeast-2:123456789012:changeSet/blastradius-sg/9f8e7d6c-1111-22b3-c456-00def0def000",
+  "StackId": "arn:aws:cloudformation:ap-northeast-2:123456789012:stack/WebStack/1a2345b6-0000-00a0-a123-00abc0abc000",
+  "StackName": "WebStack",
+  "Parameters": [],
+  "CreationTime": "2026-11-28T03:12:45.123000+00:00",
+  "ExecutionStatus": "AVAILABLE",
+  "Status": "CREATE_COMPLETE",
+  "NotificationARNs": [],
+  "RollbackConfiguration": {},
+  "Capabilities": [
+    "CAPABILITY_IAM",
+    "CAPABILITY_NAMED_IAM"
+  ],
+  "Tags": [],
+  "IncludeNestedStacks": false
+}

@@ -1,0 +1,140 @@
+{
+  "Changes": [
+    {
+      "Type": "Resource",
+      "HookInvocationCount": 0,
+      "ResourceChange": {
+        "Action": "Remove",
+        "LogicalResourceId": "OrdersTable5A1B2C3D",
+        "PhysicalResourceId": "ShopPrd-OrdersTable5A1B2C3D-1X2Y3Z",
+        "ResourceType": "AWS::DynamoDB::Table",
+        "Scope": [],
+        "Details": [],
+        "PolicyAction": "Delete"
+      }
+    },
+    {
+      "Type": "Resource",
+      "HookInvocationCount": 0,
+      "ResourceChange": {
+        "Action": "Add",
+        "LogicalResourceId": "OrdersTableV2F6E5D4C3",
+        "ResourceType": "AWS::DynamoDB::Table",
+        "Scope": [],
+        "Details": []
+      }
+    },
+    {
+      "Type": "Resource",
+      "HookInvocationCount": 0,
+      "ResourceChange": {
+        "Action": "Remove",
+        "LogicalResourceId": "HandlerCurrentVersionA1B2C3D4e5f6",
+        "PhysicalResourceId": "arn:aws:lambda:ap-northeast-2:123456789012:function:handler:7",
+        "ResourceType": "AWS::Lambda::Version",
+        "Scope": [],
+        "Details": [],
+        "PolicyAction": "Delete"
+      }
+    },
+    {
+      "Type": "Resource",
+      "HookInvocationCount": 0,
+      "ResourceChange": {
+        "Action": "Modify",
+        "LogicalResourceId": "CDKMetadata",
+        "PhysicalResourceId": "1a2b3c",
+        "ResourceType": "AWS::CDK::Metadata",
+        "Replacement": "True",
+        "Scope": [
+          "Properties"
+        ],
+        "Details": [
+          {
+            "Target": {
+              "Attribute": "Properties",
+              "Name": "Analytics",
+              "RequiresRecreation": "Always",
+              "Path": "/Properties/Analytics",
+              "AttributeChangeType": "Modify"
+            },
+            "Evaluation": "Static",
+            "ChangeSource": "DirectModification"
+          }
+        ]
+      }
+    },
+    {
+      "Type": "Resource",
+      "HookInvocationCount": 0,
+      "ResourceChange": {
+        "Action": "Modify",
+        "LogicalResourceId": "DataKeyC1D2E3F4",
+        "PhysicalResourceId": "0a1b2c3d-1234-5678-9abc-def012345678",
+        "ResourceType": "AWS::KMS::Key",
+        "Replacement": "True",
+        "Scope": [
+          "Properties"
+        ],
+        "PolicyAction": "ReplaceAndRetain",
+        "Details": [
+          {
+            "Target": {
+              "Attribute": "Properties",
+              "Name": "KeySpec",
+              "RequiresRecreation": "Always",
+              "Path": "/Properties/KeySpec",
+              "AttributeChangeType": "Modify"
+            },
+            "Evaluation": "Static",
+            "ChangeSource": "DirectModification"
+          }
+        ]
+      }
+    },
+    {
+      "Type": "Resource",
+      "HookInvocationCount": 0,
+      "ResourceChange": {
+        "Action": "Modify",
+        "LogicalResourceId": "ApiNestedStackApiNestedStackResource9C1B2A3D",
+        "PhysicalResourceId": "arn:aws:cloudformation:ap-northeast-2:123456789012:stack/ShopPrd-ApiNestedStack-XYZ/abc",
+        "ResourceType": "AWS::CloudFormation::Stack",
+        "Replacement": "False",
+        "Scope": [
+          "Properties"
+        ],
+        "ChangeSetId": "arn:aws:cloudformation:ap-northeast-2:123456789012:changeSet/cdk-deploy-change-set-Api-1/aa11",
+        "Details": [
+          {
+            "Target": {
+              "Attribute": "Properties",
+              "Name": "TemplateURL",
+              "RequiresRecreation": "Never",
+              "Path": "/Properties/TemplateURL",
+              "AttributeChangeType": "Modify"
+            },
+            "Evaluation": "Dynamic",
+            "ChangeSource": "Automatic"
+          }
+        ]
+      }
+    }
+  ],
+  "ChangeSetName": "cdk-deploy-change-set",
+  "ChangeSetId": "arn:aws:cloudformation:ap-northeast-2:123456789012:changeSet/cdk-deploy-change-set/9f8e7d6c-1111-22b3-c456-00def0def000",
+  "StackId": "arn:aws:cloudformation:ap-northeast-2:123456789012:stack/ShopPrd/1a2345b6-0000-00a0-a123-00abc0abc000",
+  "StackName": "ShopPrd",
+  "Parameters": [],
+  "CreationTime": "2026-11-28T03:12:45.123000+00:00",
+  "ExecutionStatus": "AVAILABLE",
+  "Status": "CREATE_COMPLETE",
+  "NotificationARNs": [],
+  "RollbackConfiguration": {},
+  "Capabilities": [
+    "CAPABILITY_IAM",
+    "CAPABILITY_NAMED_IAM"
+  ],
+  "Tags": [],
+  "IncludeNestedStacks": true
+}

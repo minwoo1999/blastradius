@@ -1,0 +1,52 @@
+{
+  "Changes": [
+    {
+      "Type": "Resource",
+      "HookInvocationCount": 0,
+      "ResourceChange": {
+        "Action": "Modify",
+        "LogicalResourceId": "PublicAlb",
+        "PhysicalResourceId": "arn:aws:elasticloadbalancing:ap-northeast-2:123456789012:loadbalancer/app/shop-prd-alb/50dc6c495c0c9188",
+        "ResourceType": "AWS::ElasticLoadBalancingV2::LoadBalancer",
+        "Replacement": "True",
+        "Scope": [
+          "Properties"
+        ],
+        "PolicyAction": "ReplaceAndDelete",
+        "Details": [
+          {
+            "Target": {
+              "Attribute": "Properties",
+              "Name": "Scheme",
+              "RequiresRecreation": "Always",
+              "Path": "/Properties/Scheme",
+              "AttributeChangeType": "Modify",
+              "BeforeValue": "internet-facing",
+              "AfterValue": "internal"
+            },
+            "Evaluation": "Static",
+            "ChangeSource": "DirectModification"
+          }
+        ],
+        "BeforeContext": "{\"Properties\":{\"Name\":\"shop-prd-alb\",\"Scheme\":\"internet-facing\",\"Type\":\"application\",\"Subnets\":[\"subnet-0aaa\",\"subnet-0bbb\"],\"SecurityGroups\":[\"sg-0123456789abcdef0\"]}}",
+        "AfterContext": "{\"Properties\":{\"Name\":\"shop-prd-alb\",\"Scheme\":\"internal\",\"Type\":\"application\",\"Subnets\":[\"subnet-0aaa\",\"subnet-0bbb\"],\"SecurityGroups\":[\"sg-0123456789abcdef0\"]}}"
+      }
+    }
+  ],
+  "ChangeSetName": "blastradius-alb",
+  "ChangeSetId": "arn:aws:cloudformation:ap-northeast-2:123456789012:changeSet/blastradius-alb/9f8e7d6c-1111-22b3-c456-00def0def000",
+  "StackId": "arn:aws:cloudformation:ap-northeast-2:123456789012:stack/EdgeStack/1a2345b6-0000-00a0-a123-00abc0abc000",
+  "StackName": "EdgeStack",
+  "Parameters": [],
+  "CreationTime": "2026-11-28T03:12:45.123000+00:00",
+  "ExecutionStatus": "AVAILABLE",
+  "Status": "CREATE_COMPLETE",
+  "NotificationARNs": [],
+  "RollbackConfiguration": {},
+  "Capabilities": [
+    "CAPABILITY_IAM",
+    "CAPABILITY_NAMED_IAM"
+  ],
+  "Tags": [],
+  "IncludeNestedStacks": false
+}

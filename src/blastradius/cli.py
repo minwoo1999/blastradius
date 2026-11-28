@@ -168,11 +168,29 @@ def _analyze_kubernetes(args: argparse.Namespace) -> Report:
     return report
 
 
+# ---------------------------------------------------------------- cloudformation
+
+
+def _add_cloudformation(p: argparse.ArgumentParser) -> None:
+    p.add_argument("changeset", help="output of `aws cloudformation describe-change-set --include-property-values` "
+                                     "(works for CDK too), or - for stdin")
+
+
+def _analyze_cloudformation(args: argparse.Namespace) -> Report:
+    from .cloudformation import analyze, load_changeset
+
+    report = analyze(load_changeset(args.changeset))
+    report.inputs = {"": display_path(args.changeset)}
+    return report
+
+
 COMMANDS: list[Command] = [
     Command("terraform", "analyze Terraform or OpenTofu plans (terraform show -json plan.out)",
             _add_terraform, _analyze_terraform),
     Command("kubernetes", "compare rendered Kubernetes manifests (base vs head)",
             _add_kubernetes, _analyze_kubernetes, aliases=("k8s",)),
+    Command("cloudformation", "analyze a CloudFormation or CDK change set (describe-change-set JSON)",
+            _add_cloudformation, _analyze_cloudformation, aliases=("cfn", "cdk")),
 ]
 
 

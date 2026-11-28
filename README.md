@@ -12,7 +12,7 @@
 - Did renaming a label just leave the Service pointing at zero pods?
 - Did this PR open SSH to the internet, or bind a group to `cluster-admin`?
 
-blastradius reads a Terraform plan or two sets of rendered Kubernetes manifests, runs deterministic rules over the **diff**, and reports only what got riskier. In CI it keeps one up-to-date comment on the pull request and can block the merge.
+blastradius reads a Terraform/OpenTofu plan, a CloudFormation/CDK change set, or two sets of rendered Kubernetes manifests, runs deterministic rules over the **diff**, and reports only what got riskier. In CI it keeps one up-to-date comment on the pull request and can block the merge.
 
 ```text
 $ blastradius terraform plan.json
@@ -93,6 +93,18 @@ blastradius terraform plans/
 
 OpenTofu: `tofu show -json plan.out` produces the same format, so `blastradius terraform` reads it as is.
 
+### CloudFormation and AWS CDK
+
+```bash
+# CDK: create the change set without executing it
+npx cdk deploy MyStack --method=prepare-change-set --change-set-name blastradius
+aws cloudformation describe-change-set --stack-name MyStack --change-set-name blastradius \
+  --include-property-values > changeset.json
+blastradius cloudformation changeset.json --fail-on high     # aliases: cfn, cdk
+```
+
+`--include-property-values` lets the security rules compare before/after values; without it you still get replacement and deletion findings. Details: [docs/cloudformation.md](docs/cloudformation.md).
+
 ## GitHub Action
 
 ```yaml
@@ -122,9 +134,10 @@ Ready-to-copy workflows: [Terraform](examples/terraform-pr.yml) · [Helm](exampl
 
 | Input | Default | |
 |---|---|---|
-| `mode` | (required) | `terraform` or `kubernetes` |
+| `mode` | (required) | `terraform`, `kubernetes` or `cloudformation` |
 | `plan` | | plan JSON paths or directories, separated by spaces or newlines (terraform) |
 | `base`, `head` | | rendered manifests, file or directory (kubernetes) |
+| `changeset` | | describe-change-set JSON (cloudformation) |
 | `fail-on` | `high` | `info` … `critical`, or `none` to never fail |
 | `comment` | `true` | keep a sticky PR comment |
 | `comment-key` | mode | lets several runs (e.g. per stack) coexist in one PR |
@@ -189,6 +202,18 @@ Every finding has a stable id, a severity, the exact evidence that triggered it 
 | `K8S012` | security | Services newly exposed via NodePort/LoadBalancer, source ranges removed, internal LB switched to internet-facing, NetworkPolicy deleted |
 | `K8S020` | reliability | Probes, requests/limits or PodDisruptionBudgets removed; `:latest` images; grace period 0 |
 
+### CloudFormation / CDK
+
+| Id | Category | Catches |
+|---|---|---|
+| `CFN001` | data-loss | Stateful resource removed or replaced (`Replacement: True/Conditional`), with the properties that require recreation; softened when `DeletionPolicy` retains or snapshots it |
+| `CFN002` | data-loss | Deletion protection off, backup/PITR off, versioning suspended, `DeletionPolicy` moved from Retain/Snapshot to Delete |
+| `CFN003` | downtime | Traffic-bearing resources replaced, DNS records removed |
+| `CFN004` | downtime | Any other replacement or removal (skips resources CDK changes on every deploy) |
+| `CFN005` | apply-failure | Replacement of a resource with a fixed custom name (`BucketName`, `TableName` …): CloudFormation cannot create the new one and rolls back |
+| `CFN010`–`CFN014` | security / reliability | World-open ingress, IAM/resource policy widening, public exposure, encryption off, audit logging and Multi-AZ off |
+| `CFN090` | reliability | A nested stack's change set was not included, so it was not analyzed |
+
 Rules only report what the change made worse. A permission or port that was already open on the base branch does not show up again on every PR.
 
 ## Configuration
@@ -228,7 +253,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for how to add a rule. False positives ar
 
 ## Roadmap
 
-- CDK (`cdk diff`) and CloudFormation change sets
+- Pulumi preview (`pulumi preview --json`)
 - Argo CD / Flux live-state diff instead of base-branch rendering
 - More provider catalogs (Oracle, Alibaba, Cloudflare)
 

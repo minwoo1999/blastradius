@@ -46,8 +46,19 @@ jobs:
           head: tests/fixtures/kubernetes/selector_change/head
           fail-on: none
           comment: "false"
+      - name: CloudFormation mode
+        id: cfn
+        uses: ./
+        with:
+          mode: cloudformation
+          changeset: tests/fixtures/cloudformation/rds_engine_replace.json
+          fail-on: none
+          comment: "false"
+          sarif: "true"
       - name: Outputs are set
         env:
+          CFN_COUNT: ${{ steps.cfn.outputs.findings-count }}
+          CFN_SARIF: ${{ steps.cfn.outputs.sarif-path }}
           TF_MAX: ${{ steps.tf.outputs.max-severity }}
           TF_COUNT: ${{ steps.tf.outputs.findings-count }}
           K8S_COUNT: ${{ steps.k8s.outputs.findings-count }}
@@ -55,3 +66,5 @@ jobs:
           echo "terraform: $TF_MAX ($TF_COUNT findings), kubernetes: $K8S_COUNT findings"
           test "$TF_COUNT" -gt 0
           test "$K8S_COUNT" -gt 0
+          test "$CFN_COUNT" -gt 0
+          python3 -c "import json,sys; d=json.load(open(sys.argv[1])); assert d['version']=='2.1.0' and d['runs'][0]['results']" "$CFN_SARIF"
