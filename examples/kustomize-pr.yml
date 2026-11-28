@@ -24,7 +24,7 @@ jobs:
         run: |
           kubectl kustomize base/k8s/overlays/prod > base.yaml
           kubectl kustomize head/k8s/overlays/prod > head.yaml
-      - uses: minwoo1999/blastradius@v0
+      - uses: minwoo1999/blastradius@main
         with:
           mode: kubernetes
           base: base.yaml

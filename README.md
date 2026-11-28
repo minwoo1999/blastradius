@@ -50,7 +50,7 @@ It complements those tools rather than replacing them: keep your scanner for bas
 ## Quick start
 
 ```bash
-pip install iac-blastradius        # Python 3.10+
+pip install "git+https://github.com/minwoo1999/blastradius"   # Python 3.10+
 ```
 
 Terraform:
@@ -88,7 +88,7 @@ jobs:
         with: { terraform_wrapper: false }
       - run: terraform init -input=false && terraform plan -input=false -out=plan.out
       - run: terraform show -json plan.out > plan.json
-      - uses: minwoo1999/blastradius@v0
+      - uses: minwoo1999/blastradius@main
         with:
           mode: terraform
           plan: plan.json

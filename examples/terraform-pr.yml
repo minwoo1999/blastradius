@@ -20,7 +20,7 @@ jobs:
       - run: terraform init -input=false
       - run: terraform plan -input=false -out=plan.out
       - run: terraform show -json plan.out > plan.json
-      - uses: minwoo1999/blastradius@v0
+      - uses: minwoo1999/blastradius@main
         with:
           mode: terraform
           plan: plan.json
