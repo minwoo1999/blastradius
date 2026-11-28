@@ -1,0 +1,68 @@
+{
+  "format_version": "1.2",
+  "terraform_version": "1.9.5",
+  "planned_values": {
+    "root_module": {}
+  },
+  "resource_changes": [
+    {
+      "address": "module.db.aws_rds_cluster.this[\"primary\"]",
+      "mode": "managed",
+      "type": "aws_rds_cluster",
+      "name": "this",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "change": {
+        "actions": [
+          "delete"
+        ],
+        "before": {
+          "cluster_identifier": "primary",
+          "engine": "aurora-postgresql",
+          "deletion_protection": false,
+          "skip_final_snapshot": true,
+          "storage_encrypted": true
+        },
+        "after": null,
+        "after_unknown": {},
+        "before_sensitive": {},
+        "after_sensitive": false
+      },
+      "module_address": "module.db",
+      "index": "primary",
+      "action_reason": "delete_because_each_key"
+    },
+    {
+      "address": "module.network.module.sg.aws_security_group_rule.ingress[0]",
+      "mode": "managed",
+      "type": "aws_security_group_rule",
+      "name": "ingress",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "change": {
+        "actions": [
+          "create"
+        ],
+        "before": null,
+        "after": {
+          "type": "ingress",
+          "from_port": 6379,
+          "to_port": 6379,
+          "protocol": "tcp",
+          "cidr_blocks": [
+            "0.0.0.0/0"
+          ],
+          "security_group_id": "sg-0123456789abcdef0"
+        },
+        "after_unknown": {
+          "id": true
+        },
+        "before_sensitive": false,
+        "after_sensitive": {}
+      },
+      "module_address": "module.network.module.sg",
+      "index": 0
+    }
+  ],
+  "configuration": {
+    "root_module": {}
+  }
+}

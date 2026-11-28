@@ -1,0 +1,54 @@
+---
+# Source: app/templates/serviceaccount.yaml
+# (disabled by values, renders nothing)
+---
+---
+# Source: app/templates/configmap.yaml
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: app-config
+  namespace: shop
+data:
+  mode: production
+---
+# Source: app/templates/empty-name.yaml
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name:
+---
+apiVersion: v1
+kind: List
+items:
+  - apiVersion: v1
+    kind: Service
+    metadata:
+      name: app
+      namespace: shop
+    spec:
+      selector: {app: app}
+      ports:
+        - port: 80
+          targetPort: 8080
+  - apiVersion: apps/v1
+    kind: Deployment
+    metadata:
+      name: app
+      namespace: shop
+    spec:
+      replicas: 4
+      selector:
+        matchLabels: {app: app}
+      template:
+        metadata:
+          labels: {app: app}
+        spec:
+          containers:
+            - name: app
+              image: ghcr.io/example/app:5.0.0
+              ports:
+                - containerPort: 8080
+---
+just a string document
+...

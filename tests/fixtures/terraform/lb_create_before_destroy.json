@@ -1,0 +1,84 @@
+{
+  "format_version": "1.2",
+  "terraform_version": "1.9.5",
+  "planned_values": {
+    "root_module": {}
+  },
+  "resource_changes": [
+    {
+      "address": "aws_lb.web",
+      "mode": "managed",
+      "type": "aws_lb",
+      "name": "web",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "change": {
+        "actions": [
+          "create",
+          "delete"
+        ],
+        "before": {
+          "name": "web",
+          "internal": false,
+          "load_balancer_type": "application",
+          "enable_deletion_protection": false,
+          "subnets": [
+            "subnet-aaa",
+            "subnet-bbb"
+          ]
+        },
+        "after": {
+          "name": "web",
+          "internal": true,
+          "load_balancer_type": "application",
+          "enable_deletion_protection": false,
+          "subnets": [
+            "subnet-aaa",
+            "subnet-bbb"
+          ]
+        },
+        "after_unknown": {
+          "arn": true,
+          "dns_name": true,
+          "id": true
+        },
+        "before_sensitive": {},
+        "after_sensitive": {},
+        "replace_paths": [
+          [
+            "internal"
+          ]
+        ]
+      },
+      "action_reason": "replace_because_cannot_update"
+    },
+    {
+      "address": "aws_route53_record.old",
+      "mode": "managed",
+      "type": "aws_route53_record",
+      "name": "old",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "change": {
+        "actions": [
+          "delete"
+        ],
+        "before": {
+          "zone_id": "Z0000000EXAMPLE",
+          "name": "old.example.com",
+          "type": "CNAME",
+          "ttl": 300,
+          "records": [
+            "web-123.elb.amazonaws.com"
+          ]
+        },
+        "after": null,
+        "after_unknown": {},
+        "before_sensitive": {},
+        "after_sensitive": false
+      },
+      "action_reason": "delete_because_no_resource_config"
+    }
+  ],
+  "configuration": {
+    "root_module": {}
+  }
+}

@@ -1,0 +1,7 @@
+# Copy to the repository root. All keys are optional.
+fail_on: high            # exit 1 when a finding is at or above this severity
+ignore:
+  - TF010                      # drop a rule everywhere
+  - TF001:aws_s3_bucket.logs   # drop a rule on matching addresses (fnmatch globs allowed)
+severity:
+  K8S020: low                  # change a rule's severity

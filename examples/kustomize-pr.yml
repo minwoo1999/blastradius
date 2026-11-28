@@ -1,0 +1,32 @@
+name: blastradius (kustomize)
+
+on:
+  pull_request:
+    paths: ["k8s/**"]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  blastradius:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: head
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: base
+      # kubectl is preinstalled on ubuntu-latest and includes kustomize (`kubectl kustomize`).
+      - name: Render both sides
+        run: |
+          kubectl kustomize base/k8s/overlays/prod > base.yaml
+          kubectl kustomize head/k8s/overlays/prod > head.yaml
+      - uses: minwoo1999/blastradius@v0
+        with:
+          mode: kubernetes
+          base: base.yaml
+          head: head.yaml
+          fail-on: high

@@ -1,0 +1,57 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.10", "3.11", "3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python-version }}
+      - run: pip install -e '.[dev]'
+      - run: ruff check .
+      - run: pytest -q
+
+  action-selftest:
+    runs-on: ubuntu-latest
+    needs: test
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Terraform mode
+        id: tf
+        uses: ./
+        with:
+          mode: terraform
+          plan: tests/fixtures/terraform/rds_replace.json
+          fail-on: none
+          comment: "false"
+      - name: Kubernetes mode
+        id: k8s
+        uses: ./
+        with:
+          mode: kubernetes
+          base: tests/fixtures/kubernetes/selector_change/base
+          head: tests/fixtures/kubernetes/selector_change/head
+          fail-on: none
+          comment: "false"
+      - name: Outputs are set
+        env:
+          TF_MAX: ${{ steps.tf.outputs.max-severity }}
+          TF_COUNT: ${{ steps.tf.outputs.findings-count }}
+          K8S_COUNT: ${{ steps.k8s.outputs.findings-count }}
+        run: |
+          echo "terraform: $TF_MAX ($TF_COUNT findings), kubernetes: $K8S_COUNT findings"
+          test "$TF_COUNT" -gt 0
+          test "$K8S_COUNT" -gt 0

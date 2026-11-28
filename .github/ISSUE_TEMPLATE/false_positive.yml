@@ -1,0 +1,30 @@
+name: False positive / missed risk
+description: A finding that should not be there, or a risky change that was not caught
+labels: ["rules"]
+body:
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What happened
+      options: ["False positive (finding should not appear)", "Missed risk (no finding, but the change was dangerous)", "Wrong severity"]
+    validations:
+      required: true
+  - type: input
+    id: rule
+    attributes:
+      label: Rule id (if any)
+      placeholder: TF001, K8S003, ...
+  - type: textarea
+    id: repro
+    attributes:
+      label: Minimal reproduction
+      description: Smallest plan JSON excerpt or base/head manifests that show the problem. Remove secrets and account ids.
+      render: yaml
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true

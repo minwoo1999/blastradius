@@ -1,0 +1,32 @@
+name: blastradius (helm)
+
+on:
+  pull_request:
+    paths: ["charts/**"]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  blastradius:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: head
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: base
+      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
+      - name: Render both sides
+        run: |
+          helm template my-app base/charts/my-app -f base/charts/my-app/values.yaml > base.yaml
+          helm template my-app head/charts/my-app -f head/charts/my-app/values.yaml > head.yaml
+      - uses: minwoo1999/blastradius@v0
+        with:
+          mode: kubernetes
+          base: base.yaml
+          head: head.yaml
+          fail-on: high

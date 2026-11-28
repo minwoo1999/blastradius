@@ -1,0 +1,191 @@
+# blastradius
+
+**Know what an infrastructure PR can break before you merge it.**
+
+[![CI](https://github.com/minwoo1999/blastradius/actions/workflows/ci.yml/badge.svg)](https://github.com/minwoo1999/blastradius/actions/workflows/ci.yml)
+[![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
+
+`terraform plan` tells you *what* changes. Helm and Kustomize diffs tell you *which lines* changed. Neither tells a reviewer the thing they actually need to know:
+
+- Will this destroy the production database because someone changed `engine`?
+- Will `kubectl apply` reject this because a Deployment selector is immutable?
+- Did renaming a label just leave the Service pointing at zero pods?
+- Did this PR open SSH to the internet, or bind a group to `cluster-admin`?
+
+blastradius reads a Terraform plan or two sets of rendered Kubernetes manifests, runs deterministic rules over the **diff**, and reports only what got riskier. In CI it keeps one up-to-date comment on the pull request and can block the merge.
+
+```text
+$ blastradius terraform plan.json
+blastradius · terraform · 1 replace
+[CRITICAL] TF001   aws_db_instance.orders
+           Database will be destroyed and recreated (data loss)
+           - engine: "mysql" → "postgres" (forces replacement)
+           - order: destroy old, then create new
+           fix: Change the attribute in a way the provider can update in place, or migrate
+                the data (snapshot and restore) in a planned change. ...
+
+$ blastradius k8s --base rendered/main --head rendered/pr
+blastradius · kubernetes · 1 update
+[HIGH    ] K8S001  Deployment/shop/checkout
+           Deployment pod selector cannot be changed in place; apply will be rejected
+[HIGH    ] K8S003  Service/shop/checkout
+           Service selector no longer matches any pods; traffic will go nowhere
+           - spec.selector: {"app":"checkout"} (unchanged)
+           - Deployment/shop/checkout pod labels: {"app.kubernetes.io/name":"checkout"}
+```
+
+## Why another tool?
+
+| | Plan/diff commenters (tfcmt, TF-via-PR) | Static scanners (Checkov, tfsec, kube-linter) | **blastradius** |
+|---|---|---|---|
+| Looks at | the plan text | the code as it is | **the change between before and after** |
+| Says *why* a resource is replaced | no | no | **yes, from `replace_paths`** |
+| Data loss on stateful resources | shows `-/+` | no | **classified, ~110 stateful types** |
+| Kubernetes apply failures (immutable fields) | no | no | **yes** |
+| Cross-object breakage (Service ↔ pods) | no | partly | **yes** |
+| Flags pre-existing issues on every PR | n/a | yes, noisy | **no, only what this PR made worse** |
+
+It complements those tools rather than replacing them: keep your scanner for baseline posture, and use blastradius to review each change.
+
+## Quick start
+
+```bash
+pip install iac-blastradius        # Python 3.10+
+```
+
+Terraform:
+
+```bash
+terraform plan -out=plan.out
+terraform show -json plan.out > plan.json
+blastradius terraform plan.json --fail-on high
+```
+
+Kubernetes (anything that renders to YAML works: Helm, Kustomize, jsonnet, plain files):
+
+```bash
+git worktree add /tmp/base origin/main
+helm template app /tmp/base/charts/app > base.yaml
+helm template app ./charts/app        > head.yaml
+blastradius kubernetes --base base.yaml --head head.yaml --fail-on high
+```
+
+Output formats: `--format text` (default), `markdown` (PR comment) and `json` (for other tools). Exit codes: `0` ok, `1` a finding reached `--fail-on`, `2` input or usage error.
+
+## GitHub Action
+
+```yaml
+on: pull_request
+permissions:
+  contents: read
+  pull-requests: write
+jobs:
+  blastradius:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with: { terraform_wrapper: false }
+      - run: terraform init -input=false && terraform plan -input=false -out=plan.out
+      - run: terraform show -json plan.out > plan.json
+      - uses: minwoo1999/blastradius@v0
+        with:
+          mode: terraform
+          plan: plan.json
+          fail-on: high
+```
+
+The action posts one comment per PR (and per `comment-key`) and updates it on every push instead of adding new ones. It also writes the report to the job summary and exposes `max-severity`, `findings-count` and `report-path` outputs.
+
+Ready-to-copy workflows: [Terraform](examples/terraform-pr.yml) · [Helm](examples/helm-pr.yml) · [Kustomize](examples/kustomize-pr.yml).
+
+| Input | Default | |
+|---|---|---|
+| `mode` | (required) | `terraform` or `kubernetes` |
+| `plan` | | plan JSON path (terraform) |
+| `base`, `head` | | rendered manifests, file or directory (kubernetes) |
+| `fail-on` | `high` | `info` … `critical`, or `none` to never fail |
+| `comment` | `true` | keep a sticky PR comment |
+| `comment-key` | mode | lets several runs (e.g. per stack) coexist in one PR |
+| `config` | | path to `.blastradius.yml` |
+| `explain` | `false` | add an AI-written summary (see below) |
+| `openai-api-key`, `model` | | used only with `explain` |
+
+## Rules
+
+Every finding has a stable id, a severity, the exact evidence that triggered it and a suggested fix.
+
+### Terraform
+
+| Id | Category | Catches |
+|---|---|---|
+| `TF001` | data-loss | Delete or replace of stateful resources across AWS, GCP, Azure and the Kubernetes provider (databases, buckets, disks, queues, streams, KMS keys, secrets, PVCs, namespaces …), with the attribute that forces replacement |
+| `TF002` | data-loss | Safety nets removed: `deletion_protection` off, `skip_final_snapshot`, `force_destroy`, backup retention 0, PITR off, versioning suspended |
+| `TF003` | downtime | Replace of traffic-bearing resources (load balancers, instances, clusters, node groups, gateways, CDNs) — worse when destroy happens before create; DNS records deleted |
+| `TF004` | downtime | Any other replace, with the reason; other deletes |
+| `TF010` | security | Ingress newly opened to `0.0.0.0/0` or `::/0` (critical for SSH, RDP, databases, all ports) on AWS security groups, GCP firewalls and Azure NSGs |
+| `TF011` | security | IAM widened: `*` on `*`, `service:*`, `NotAction`, `Principal: *` without a condition, admin policy attachments, GCP `owner`/`editor`/`allUsers`, Azure Owner |
+| `TF012` | security | Public exposure: `publicly_accessible`, S3 public access block weakened, public ACLs, Cloud SQL open to the world, unauthenticated function URLs |
+| `TF013` | security | Encryption at rest or in transit disabled or removed |
+| `TF014` | reliability | Audit logging stopped or deleted (CloudTrail, flow logs, Config, GuardDuty), Multi-AZ / HA turned off |
+
+### Kubernetes
+
+| Id | Category | Catches |
+|---|---|---|
+| `K8S001` | apply-failure | Immutable fields changed: workload selectors, StatefulSet `volumeClaimTemplates`/`serviceName`, Job templates, Service `clusterIP`, PVC spec (including shrinking storage), StorageClass parameters, `immutable: true` ConfigMaps/Secrets, binding `roleRef` |
+| `K8S002` | data-loss | PVC, PV (`reclaimPolicy: Delete`), Namespace (with a count of what lives in it), CRD (with a count of its custom resources) or StatefulSet deleted |
+| `K8S003` | downtime | Workloads or Services deleted, replicas to 0, **Service selector no longer matching any pods**, `targetPort` matching no container port, load balancer replaced, `Recreate` strategy, `maxUnavailable` covering every replica |
+| `K8S010` | security | Newly privileged containers, dangerous `hostPath` mounts, host namespaces, privilege escalation, running as root, dangerous capabilities |
+| `K8S011` | security | RBAC widened: wildcards, `escalate`/`bind`/`impersonate`, `pods/exec`, secret reads, bindings to `cluster-admin` or to anonymous / all-authenticated groups |
+| `K8S012` | security | Services newly exposed via NodePort/LoadBalancer, source ranges removed, internal LB switched to internet-facing, NetworkPolicy deleted |
+| `K8S020` | reliability | Probes, requests/limits or PodDisruptionBudgets removed; `:latest` images; grace period 0 |
+
+Rules only report what the change made worse. A permission or port that was already open on the base branch does not show up again on every PR.
+
+## Configuration
+
+Optional `.blastradius.yml` in the working directory (or `--config path`):
+
+```yaml
+fail_on: high
+ignore:
+  - TF004                         # a rule everywhere
+  - TF001:aws_s3_bucket.scratch*  # a rule on matching addresses
+  - K8S020:Deployment/batch/*
+severity:
+  K8S012: low                     # re-rank a rule for your environment
+```
+
+`--ignore RULE[:ADDRESS_GLOB]` does the same from the command line.
+
+## AI summary (optional)
+
+With `--explain` (or `explain: true` in the action), blastradius asks an OpenAI model to turn the findings into a few plain-language bullets for the reviewer.
+
+- The model **only explains findings the rules already produced**. It never decides severity and never affects the exit code.
+- Only findings are sent (rule id, resource address, attribute paths, short values). **Raw plans and manifests are never sent.**
+- Values Terraform marks as sensitive, Kubernetes `Secret` data and anything that looks like a password or token are redacted before they reach a report, a comment or the model.
+- Requires `OPENAI_API_KEY`. `OPENAI_BASE_URL` and `BLASTRADIUS_MODEL` let you point it at any compatible endpoint or model. Without a key the summary is skipped and everything else still works.
+
+## Development
+
+```bash
+python -m venv .venv && .venv/bin/pip install -e '.[dev]'
+.venv/bin/python -m pytest -q
+.venv/bin/ruff check .
+```
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for how to add a rule. False positives are bugs: please open an issue with a minimal fixture.
+
+## Roadmap
+
+- OpenTofu and Terragrunt run-all plans
+- CDK (`cdk diff`) and CloudFormation change sets
+- Argo CD / Flux live-state diff instead of base-branch rendering
+- SARIF output for code scanning
+- More provider catalogs (Oracle, Alibaba, Cloudflare)
+
+## License
+
+[Apache-2.0](LICENSE)

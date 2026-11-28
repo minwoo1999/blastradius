@@ -1,0 +1,72 @@
+{
+  "format_version": "1.2",
+  "terraform_version": "1.9.5",
+  "planned_values": {
+    "root_module": {}
+  },
+  "resource_changes": [
+    {
+      "address": "aws_db_instance.orders",
+      "mode": "managed",
+      "type": "aws_db_instance",
+      "name": "orders",
+      "provider_name": "registry.terraform.io/hashicorp/aws",
+      "change": {
+        "actions": [
+          "delete",
+          "create"
+        ],
+        "before": {
+          "identifier": "orders",
+          "engine": "mysql",
+          "engine_version": "8.0.35",
+          "instance_class": "db.t3.medium",
+          "allocated_storage": 50,
+          "username": "app",
+          "password": "fixture-old-password-value",
+          "deletion_protection": false,
+          "skip_final_snapshot": false,
+          "storage_encrypted": true,
+          "publicly_accessible": false,
+          "multi_az": true,
+          "backup_retention_period": 7
+        },
+        "after": {
+          "identifier": "orders",
+          "engine": "postgres",
+          "engine_version": "16.3",
+          "instance_class": "db.t3.medium",
+          "allocated_storage": 50,
+          "username": "app",
+          "password": "fixture-old-password-value",
+          "deletion_protection": false,
+          "skip_final_snapshot": false,
+          "storage_encrypted": true,
+          "publicly_accessible": false,
+          "multi_az": true,
+          "backup_retention_period": 7
+        },
+        "after_unknown": {
+          "id": true,
+          "arn": true,
+          "endpoint": true
+        },
+        "before_sensitive": {
+          "password": true
+        },
+        "after_sensitive": {
+          "password": true
+        },
+        "replace_paths": [
+          [
+            "engine"
+          ]
+        ]
+      },
+      "action_reason": "replace_because_cannot_update"
+    }
+  ],
+  "configuration": {
+    "root_module": {}
+  }
+}
