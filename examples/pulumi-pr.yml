@@ -1,0 +1,30 @@
+name: blastradius (pulumi)
+
+on:
+  pull_request:
+    paths: ["infra/**"]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  blastradius:
+    runs-on: ubuntu-latest
+    env:
+      PULUMI_ACCESS_TOKEN: ${{ secrets.PULUMI_ACCESS_TOKEN }}   # or PULUMI_BACKEND_URL for a self-managed backend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pulumi/actions@96c7761824268174e0d2a4e8c7d75671eebd24a7 # v7.1.0 (installs the CLI only)
+      # Set up your language runtime and cloud credentials here (for example actions/setup-node and
+      # aws-actions/configure-aws-credentials), then install the program's dependencies.
+      - run: npm ci
+        working-directory: infra
+      - name: Preview
+        working-directory: infra
+        run: pulumi preview --stack prod --json --show-replacement-steps > "$RUNNER_TEMP/preview.json"
+      - uses: minwoo1999/blastradius@main
+        with:
+          mode: pulumi
+          preview: ${{ runner.temp }}/preview.json
+          fail-on: high

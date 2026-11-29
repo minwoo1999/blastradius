@@ -12,7 +12,7 @@
 - Did renaming a label just leave the Service pointing at zero pods?
 - Did this PR open SSH to the internet, or bind a group to `cluster-admin`?
 
-blastradius reads a Terraform/OpenTofu plan, a CloudFormation/CDK change set, or two sets of rendered Kubernetes manifests, runs deterministic rules over the **diff**, and reports only what got riskier. In CI it keeps one up-to-date comment on the pull request and can block the merge.
+blastradius reads a Terraform/OpenTofu plan, a CloudFormation/CDK change set, a Pulumi preview, or two sets of rendered Kubernetes manifests, runs deterministic rules over the **diff**, and reports only what got riskier. In CI it keeps one up-to-date comment on the pull request and can block the merge.
 
 ```text
 $ blastradius terraform plan.json
@@ -105,6 +105,15 @@ blastradius cloudformation changeset.json --fail-on high     # aliases: cfn, cdk
 
 `--include-property-values` lets the security rules compare before/after values; without it you still get replacement and deletion findings. Details: [docs/cloudformation.md](docs/cloudformation.md).
 
+### Pulumi
+
+```bash
+pulumi preview --stack prod --json --show-replacement-steps > preview.json
+blastradius pulumi preview.json --fail-on high
+```
+
+`--show-replacement-steps` lets blastradius see whether a replacement deletes the old resource first (`deleteBeforeReplace`); without it Pulumi's default order is assumed. Several stacks: pass several files or a directory. The engine event stream (`PULUMI_ENABLE_STREAMING_JSON_PREVIEW=1`) is read as well. Details: [docs/pulumi.md](docs/pulumi.md).
+
 ## GitHub Action
 
 ```yaml
@@ -130,14 +139,15 @@ jobs:
 
 The action posts one comment per PR (and per `comment-key`) and updates it on every push instead of adding new ones. It also writes the report to the job summary and exposes `max-severity`, `findings-count`, `report-path` and `sarif-path` outputs.
 
-Ready-to-copy workflows: [Terraform](examples/terraform-pr.yml) · [Helm](examples/helm-pr.yml) · [Kustomize](examples/kustomize-pr.yml).
+Ready-to-copy workflows: [Terraform](examples/terraform-pr.yml) · [Pulumi](examples/pulumi-pr.yml) · [Helm](examples/helm-pr.yml) · [Kustomize](examples/kustomize-pr.yml).
 
 | Input | Default | |
 |---|---|---|
-| `mode` | (required) | `terraform`, `kubernetes` or `cloudformation` |
+| `mode` | (required) | `terraform`, `kubernetes`, `cloudformation` or `pulumi` |
 | `plan` | | plan JSON paths or directories, separated by spaces or newlines (terraform) |
 | `base`, `head` | | rendered manifests, file or directory (kubernetes) |
 | `changeset` | | describe-change-set JSON (cloudformation) |
+| `preview` | | `pulumi preview --json` output paths or directories, separated by spaces or newlines (pulumi) |
 | `fail-on` | `high` | `info` … `critical`, or `none` to never fail |
 | `comment` | `true` | keep a sticky PR comment |
 | `comment-key` | mode | lets several runs (e.g. per stack) coexist in one PR |
@@ -214,6 +224,16 @@ Every finding has a stable id, a severity, the exact evidence that triggered it 
 | `CFN010`–`CFN014` | security / reliability | World-open ingress, IAM/resource policy widening, public exposure, encryption off, audit logging and Multi-AZ off |
 | `CFN090` | reliability | A nested stack's change set was not included, so it was not analyzed |
 
+### Pulumi
+
+| Id | Category | Catches |
+|---|---|---|
+| `PUL001` | data-loss | Delete or replace of stateful resources, with the inputs that force the replacement (`detailedDiff`, `replaceReasons`). Uses the Terraform catalog through an explicit type table: pulumi-aws, pulumi-gcp, pulumi-azure, and the main azure-native and kubernetes types. Softened to high when the old state has `retainOnDelete` (resource is kept, orphaned) or `protect` (the update fails) |
+| `PUL002` | data-loss | Same safety nets as `TF002`, plus `protect` or `retainOnDelete` removed from a stateful resource |
+| `PUL003` | downtime | Replace of traffic-bearing resources (high with `deleteBeforeReplace`, medium with Pulumi's default create-first order); DNS records and entry points deleted |
+| `PUL004` | downtime | Any other replace or delete, including types blastradius does not map (aws-native, random and other packages). Component resources, the stack and providers are skipped |
+| `PUL010`–`PUL014` | security / reliability | The `TF010`–`TF014` checks, run on the inputs of pulumi-aws, pulumi-gcp and pulumi-azure resources (their inputs follow the Terraform schema) |
+
 Rules only report what the change made worse. A permission or port that was already open on the base branch does not show up again on every PR.
 
 ## Configuration
@@ -259,7 +279,7 @@ With `--explain` (or `explain: true` in the action), blastradius asks an OpenAI 
 
 - The model **only explains findings the rules already produced**. It never decides severity and never affects the exit code.
 - Only findings are sent (rule id, resource address, attribute paths, short values). **Raw plans and manifests are never sent.**
-- Values Terraform marks as sensitive, Kubernetes `Secret` data and anything that looks like a password or token are redacted before they reach a report, a comment or the model. When an attribute forces a replacement, its values are shown only for identifier-like attributes (engine, instance class, zone, name, port, CIDR, numbers and booleans) and only when they do not look like a URL, connection string, token or key; otherwise the report names the attribute and says it changed.
+- Values Terraform marks as sensitive, Pulumi secrets, Kubernetes `Secret` data and anything that looks like a password or token are redacted before they reach a report, a comment or the model. When an attribute forces a replacement, its values are shown only for identifier-like attributes (engine, instance class, zone, name, port, CIDR, numbers and booleans) and only when they do not look like a URL, connection string, token or key; otherwise the report names the attribute and says it changed.
 - Resource names and other text from the change are sent as data between clear delimiters, and the model is told to ignore any instructions inside them. Links and HTML in the summary are dropped before it is posted. The API key is never sent to another host: redirects that change the host are refused.
 - Requires `OPENAI_API_KEY`. `OPENAI_BASE_URL` and `BLASTRADIUS_MODEL` let you point it at any compatible endpoint or model. Without a key the summary is skipped and everything else still works.
 
@@ -275,7 +295,6 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for how to add a rule. False positives ar
 
 ## Roadmap
 
-- Pulumi preview (`pulumi preview --json`)
 - Argo CD / Flux live-state diff instead of base-branch rendering
 - More provider catalogs (Oracle, Alibaba, Cloudflare)
 
