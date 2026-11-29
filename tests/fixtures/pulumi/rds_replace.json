@@ -1,0 +1,137 @@
+{
+    "config": {
+        "aws:region": "us-east-1",
+        "shop:dbPassword": "[secret]"
+    },
+    "steps": [
+        {
+            "op": "same",
+            "urn": "urn:pulumi:prod::shop::pulumi:pulumi:Stack::shop-prod",
+            "oldState": {
+                "urn": "urn:pulumi:prod::shop::pulumi:pulumi:Stack::shop-prod",
+                "custom": false,
+                "type": "pulumi:pulumi:Stack",
+                "inputs": {},
+                "outputs": {}
+            },
+            "newState": {
+                "urn": "urn:pulumi:prod::shop::pulumi:pulumi:Stack::shop-prod",
+                "custom": false,
+                "type": "pulumi:pulumi:Stack",
+                "inputs": {},
+                "outputs": {}
+            },
+            "detailedDiff": null
+        },
+        {
+            "op": "same",
+            "urn": "urn:pulumi:prod::shop::pulumi:providers:aws::default_7_8_0",
+            "oldState": {
+                "urn": "urn:pulumi:prod::shop::pulumi:providers:aws::default_7_8_0",
+                "custom": true,
+                "type": "pulumi:providers:aws",
+                "inputs": {
+                    "region": "us-east-1"
+                },
+                "outputs": {
+                    "region": "us-east-1"
+                }
+            },
+            "newState": {
+                "urn": "urn:pulumi:prod::shop::pulumi:providers:aws::default_7_8_0",
+                "custom": true,
+                "type": "pulumi:providers:aws",
+                "inputs": {
+                    "region": "us-east-1"
+                },
+                "outputs": {
+                    "region": "us-east-1"
+                }
+            },
+            "detailedDiff": null
+        },
+        {
+            "op": "replace",
+            "urn": "urn:pulumi:prod::shop::aws:rds/instance:Instance::orders",
+            "provider": "urn:pulumi:prod::shop::pulumi:providers:aws::default_7_8_0::4b2a1c3d-0e5f-4a6b-9c7d-8e9f0a1b2c3d",
+            "oldState": {
+                "urn": "urn:pulumi:prod::shop::aws:rds/instance:Instance::orders",
+                "custom": true,
+                "type": "aws:rds/instance:Instance",
+                "inputs": {
+                    "__defaults": [
+                        "identifier"
+                    ],
+                    "allocatedStorage": 100,
+                    "dbName": "orders",
+                    "engine": "mysql",
+                    "engineVersion": "8.0",
+                    "identifier": "orders-1a2b3c",
+                    "instanceClass": "db.r6g.large",
+                    "password": "[secret]",
+                    "skipFinalSnapshot": false,
+                    "deletionProtection": false,
+                    "username": "admin",
+                    "multiAz": true,
+                    "storageEncrypted": true,
+                    "backupRetentionPeriod": 7
+                },
+                "outputs": {
+                    "address": "orders.abc.us-east-1.rds.amazonaws.com"
+                },
+                "id": "orders-1a2b3c",
+                "provider": "urn:pulumi:prod::shop::pulumi:providers:aws::default_7_8_0::4b2a1c3d-0e5f-4a6b-9c7d-8e9f0a1b2c3d",
+                "parent": "urn:pulumi:prod::shop::pulumi:pulumi:Stack::shop-prod"
+            },
+            "newState": {
+                "urn": "urn:pulumi:prod::shop::aws:rds/instance:Instance::orders",
+                "custom": true,
+                "type": "aws:rds/instance:Instance",
+                "inputs": {
+                    "__defaults": [
+                        "identifier"
+                    ],
+                    "allocatedStorage": 100,
+                    "dbName": "orders",
+                    "engine": "postgres",
+                    "engineVersion": "16.3",
+                    "identifier": "orders-1a2b3c",
+                    "instanceClass": "db.r6g.large",
+                    "password": "[secret]",
+                    "skipFinalSnapshot": false,
+                    "deletionProtection": false,
+                    "username": "admin",
+                    "multiAz": true,
+                    "storageEncrypted": true,
+                    "backupRetentionPeriod": 7
+                },
+                "outputs": {},
+                "id": "orders-1a2b3c",
+                "provider": "urn:pulumi:prod::shop::pulumi:providers:aws::default_7_8_0::4b2a1c3d-0e5f-4a6b-9c7d-8e9f0a1b2c3d",
+                "parent": "urn:pulumi:prod::shop::pulumi:pulumi:Stack::shop-prod"
+            },
+            "diffReasons": [
+                "engine",
+                "engineVersion"
+            ],
+            "replaceReasons": [
+                "engine"
+            ],
+            "detailedDiff": {
+                "engine": {
+                    "kind": "update-replace",
+                    "inputDiff": true
+                },
+                "engineVersion": {
+                    "kind": "update",
+                    "inputDiff": true
+                }
+            }
+        }
+    ],
+    "duration": 4120000000,
+    "changeSummary": {
+        "replace": 1,
+        "same": 2
+    }
+}

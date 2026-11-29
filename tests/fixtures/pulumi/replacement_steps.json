@@ -1,0 +1,362 @@
+{
+    "config": {
+        "aws:region": "us-east-1",
+        "shop:dbPassword": "[secret]"
+    },
+    "steps": [
+        {
+            "op": "same",
+            "urn": "urn:pulumi:prod::shop::pulumi:pulumi:Stack::shop-prod",
+            "oldState": {
+                "urn": "urn:pulumi:prod::shop::pulumi:pulumi:Stack::shop-prod",
+                "custom": false,
+                "type": "pulumi:pulumi:Stack",
+                "inputs": {},
+                "outputs": {}
+            },
+            "newState": {
+                "urn": "urn:pulumi:prod::shop::pulumi:pulumi:Stack::shop-prod",
+                "custom": false,
+                "type": "pulumi:pulumi:Stack",
+                "inputs": {},
+                "outputs": {}
+            },
+            "detailedDiff": null
+        },
+        {
+            "op": "create-replacement",
+            "urn": "urn:pulumi:prod::shop::aws:lb/loadBalancer:LoadBalancer::public",
+            "provider": "urn:pulumi:prod::shop::pulumi:providers:aws::default_7_8_0::4b2a1c3d-0e5f-4a6b-9c7d-8e9f0a1b2c3d",
+            "oldState": {
+                "urn": "urn:pulumi:prod::shop::aws:lb/loadBalancer:LoadBalancer::public",
+                "custom": true,
+                "type": "aws:lb/loadBalancer:LoadBalancer",
+                "inputs": {
+                    "__defaults": [
+                        "name"
+                    ],
+                    "name": "public-3c4d",
+                    "internal": false,
+                    "loadBalancerType": "application",
+                    "subnets": [
+                        "subnet-a",
+                        "subnet-b"
+                    ]
+                },
+                "outputs": {},
+                "id": "arn:aws:elasticloadbalancing:us-east-1:123456789012:loadbalancer/app/public-3c4d/1",
+                "provider": "urn:pulumi:prod::shop::pulumi:providers:aws::default_7_8_0::4b2a1c3d-0e5f-4a6b-9c7d-8e9f0a1b2c3d",
+                "parent": "urn:pulumi:prod::shop::pulumi:pulumi:Stack::shop-prod"
+            },
+            "newState": {
+                "urn": "urn:pulumi:prod::shop::aws:lb/loadBalancer:LoadBalancer::public",
+                "custom": true,
+                "type": "aws:lb/loadBalancer:LoadBalancer",
+                "inputs": {
+                    "__defaults": [
+                        "name"
+                    ],
+                    "name": "public-3c4d",
+                    "internal": true,
+                    "loadBalancerType": "application",
+                    "subnets": [
+                        "subnet-a",
+                        "subnet-b"
+                    ]
+                },
+                "outputs": {},
+                "provider": "urn:pulumi:prod::shop::pulumi:providers:aws::default_7_8_0::4b2a1c3d-0e5f-4a6b-9c7d-8e9f0a1b2c3d",
+                "parent": "urn:pulumi:prod::shop::pulumi:pulumi:Stack::shop-prod"
+            },
+            "diffReasons": [
+                "internal"
+            ],
+            "replaceReasons": [
+                "internal"
+            ],
+            "detailedDiff": {
+                "internal": {
+                    "kind": "update-replace",
+                    "inputDiff": true
+                }
+            }
+        },
+        {
+            "op": "replace",
+            "urn": "urn:pulumi:prod::shop::aws:lb/loadBalancer:LoadBalancer::public",
+            "provider": "urn:pulumi:prod::shop::pulumi:providers:aws::default_7_8_0::4b2a1c3d-0e5f-4a6b-9c7d-8e9f0a1b2c3d",
+            "oldState": {
+                "urn": "urn:pulumi:prod::shop::aws:lb/loadBalancer:LoadBalancer::public",
+                "custom": true,
+                "type": "aws:lb/loadBalancer:LoadBalancer",
+                "inputs": {
+                    "__defaults": [
+                        "name"
+                    ],
+                    "name": "public-3c4d",
+                    "internal": false,
+                    "loadBalancerType": "application",
+                    "subnets": [
+                        "subnet-a",
+                        "subnet-b"
+                    ]
+                },
+                "outputs": {},
+                "id": "arn:aws:elasticloadbalancing:us-east-1:123456789012:loadbalancer/app/public-3c4d/1",
+                "provider": "urn:pulumi:prod::shop::pulumi:providers:aws::default_7_8_0::4b2a1c3d-0e5f-4a6b-9c7d-8e9f0a1b2c3d",
+                "parent": "urn:pulumi:prod::shop::pulumi:pulumi:Stack::shop-prod"
+            },
+            "newState": {
+                "urn": "urn:pulumi:prod::shop::aws:lb/loadBalancer:LoadBalancer::public",
+                "custom": true,
+                "type": "aws:lb/loadBalancer:LoadBalancer",
+                "inputs": {
+                    "__defaults": [
+                        "name"
+                    ],
+                    "name": "public-3c4d",
+                    "internal": true,
+                    "loadBalancerType": "application",
+                    "subnets": [
+                        "subnet-a",
+                        "subnet-b"
+                    ]
+                },
+                "outputs": {},
+                "provider": "urn:pulumi:prod::shop::pulumi:providers:aws::default_7_8_0::4b2a1c3d-0e5f-4a6b-9c7d-8e9f0a1b2c3d",
+                "parent": "urn:pulumi:prod::shop::pulumi:pulumi:Stack::shop-prod"
+            },
+            "diffReasons": [
+                "internal"
+            ],
+            "replaceReasons": [
+                "internal"
+            ],
+            "detailedDiff": {
+                "internal": {
+                    "kind": "update-replace",
+                    "inputDiff": true
+                }
+            }
+        },
+        {
+            "op": "delete-replaced",
+            "urn": "urn:pulumi:prod::shop::aws:lb/targetGroup:TargetGroup::api",
+            "provider": "urn:pulumi:prod::shop::pulumi:providers:aws::default_7_8_0::4b2a1c3d-0e5f-4a6b-9c7d-8e9f0a1b2c3d",
+            "oldState": {
+                "urn": "urn:pulumi:prod::shop::aws:lb/targetGroup:TargetGroup::api",
+                "custom": true,
+                "type": "aws:lb/targetGroup:TargetGroup",
+                "inputs": {
+                    "__defaults": [
+                        "name"
+                    ],
+                    "name": "api-5e6f",
+                    "port": 8080,
+                    "protocol": "HTTP",
+                    "vpcId": "vpc-0a1b2c3d"
+                },
+                "outputs": {},
+                "id": "arn:aws:elasticloadbalancing:us-east-1:123456789012:targetgroup/api",
+                "provider": "urn:pulumi:prod::shop::pulumi:providers:aws::default_7_8_0::4b2a1c3d-0e5f-4a6b-9c7d-8e9f0a1b2c3d",
+                "parent": "urn:pulumi:prod::shop::pulumi:pulumi:Stack::shop-prod"
+            },
+            "newState": {
+                "urn": "urn:pulumi:prod::shop::aws:lb/targetGroup:TargetGroup::api",
+                "custom": true,
+                "type": "aws:lb/targetGroup:TargetGroup",
+                "inputs": {
+                    "__defaults": [
+                        "name"
+                    ],
+                    "name": "api-5e6f",
+                    "port": 8443,
+                    "protocol": "HTTP",
+                    "vpcId": "vpc-0a1b2c3d"
+                },
+                "outputs": {},
+                "provider": "urn:pulumi:prod::shop::pulumi:providers:aws::default_7_8_0::4b2a1c3d-0e5f-4a6b-9c7d-8e9f0a1b2c3d",
+                "parent": "urn:pulumi:prod::shop::pulumi:pulumi:Stack::shop-prod"
+            },
+            "diffReasons": [
+                "port"
+            ],
+            "replaceReasons": [
+                "port"
+            ],
+            "detailedDiff": {
+                "port": {
+                    "kind": "update-replace",
+                    "inputDiff": true
+                }
+            }
+        },
+        {
+            "op": "replace",
+            "urn": "urn:pulumi:prod::shop::aws:lb/targetGroup:TargetGroup::api",
+            "provider": "urn:pulumi:prod::shop::pulumi:providers:aws::default_7_8_0::4b2a1c3d-0e5f-4a6b-9c7d-8e9f0a1b2c3d",
+            "oldState": {
+                "urn": "urn:pulumi:prod::shop::aws:lb/targetGroup:TargetGroup::api",
+                "custom": true,
+                "type": "aws:lb/targetGroup:TargetGroup",
+                "inputs": {
+                    "__defaults": [
+                        "name"
+                    ],
+                    "name": "api-5e6f",
+                    "port": 8080,
+                    "protocol": "HTTP",
+                    "vpcId": "vpc-0a1b2c3d"
+                },
+                "outputs": {},
+                "id": "arn:aws:elasticloadbalancing:us-east-1:123456789012:targetgroup/api",
+                "provider": "urn:pulumi:prod::shop::pulumi:providers:aws::default_7_8_0::4b2a1c3d-0e5f-4a6b-9c7d-8e9f0a1b2c3d",
+                "parent": "urn:pulumi:prod::shop::pulumi:pulumi:Stack::shop-prod"
+            },
+            "newState": {
+                "urn": "urn:pulumi:prod::shop::aws:lb/targetGroup:TargetGroup::api",
+                "custom": true,
+                "type": "aws:lb/targetGroup:TargetGroup",
+                "inputs": {
+                    "__defaults": [
+                        "name"
+                    ],
+                    "name": "api-5e6f",
+                    "port": 8443,
+                    "protocol": "HTTP",
+                    "vpcId": "vpc-0a1b2c3d"
+                },
+                "outputs": {},
+                "provider": "urn:pulumi:prod::shop::pulumi:providers:aws::default_7_8_0::4b2a1c3d-0e5f-4a6b-9c7d-8e9f0a1b2c3d",
+                "parent": "urn:pulumi:prod::shop::pulumi:pulumi:Stack::shop-prod"
+            },
+            "diffReasons": [
+                "port"
+            ],
+            "replaceReasons": [
+                "port"
+            ],
+            "detailedDiff": {
+                "port": {
+                    "kind": "update-replace",
+                    "inputDiff": true
+                }
+            }
+        },
+        {
+            "op": "create-replacement",
+            "urn": "urn:pulumi:prod::shop::aws:lb/targetGroup:TargetGroup::api",
+            "provider": "urn:pulumi:prod::shop::pulumi:providers:aws::default_7_8_0::4b2a1c3d-0e5f-4a6b-9c7d-8e9f0a1b2c3d",
+            "oldState": {
+                "urn": "urn:pulumi:prod::shop::aws:lb/targetGroup:TargetGroup::api",
+                "custom": true,
+                "type": "aws:lb/targetGroup:TargetGroup",
+                "inputs": {
+                    "__defaults": [
+                        "name"
+                    ],
+                    "name": "api-5e6f",
+                    "port": 8080,
+                    "protocol": "HTTP",
+                    "vpcId": "vpc-0a1b2c3d"
+                },
+                "outputs": {},
+                "id": "arn:aws:elasticloadbalancing:us-east-1:123456789012:targetgroup/api",
+                "provider": "urn:pulumi:prod::shop::pulumi:providers:aws::default_7_8_0::4b2a1c3d-0e5f-4a6b-9c7d-8e9f0a1b2c3d",
+                "parent": "urn:pulumi:prod::shop::pulumi:pulumi:Stack::shop-prod"
+            },
+            "newState": {
+                "urn": "urn:pulumi:prod::shop::aws:lb/targetGroup:TargetGroup::api",
+                "custom": true,
+                "type": "aws:lb/targetGroup:TargetGroup",
+                "inputs": {
+                    "__defaults": [
+                        "name"
+                    ],
+                    "name": "api-5e6f",
+                    "port": 8443,
+                    "protocol": "HTTP",
+                    "vpcId": "vpc-0a1b2c3d"
+                },
+                "outputs": {},
+                "provider": "urn:pulumi:prod::shop::pulumi:providers:aws::default_7_8_0::4b2a1c3d-0e5f-4a6b-9c7d-8e9f0a1b2c3d",
+                "parent": "urn:pulumi:prod::shop::pulumi:pulumi:Stack::shop-prod"
+            },
+            "diffReasons": [
+                "port"
+            ],
+            "replaceReasons": [
+                "port"
+            ],
+            "detailedDiff": {
+                "port": {
+                    "kind": "update-replace",
+                    "inputDiff": true
+                }
+            }
+        },
+        {
+            "op": "delete-replaced",
+            "urn": "urn:pulumi:prod::shop::aws:lb/loadBalancer:LoadBalancer::public",
+            "provider": "urn:pulumi:prod::shop::pulumi:providers:aws::default_7_8_0::4b2a1c3d-0e5f-4a6b-9c7d-8e9f0a1b2c3d",
+            "oldState": {
+                "urn": "urn:pulumi:prod::shop::aws:lb/loadBalancer:LoadBalancer::public",
+                "custom": true,
+                "type": "aws:lb/loadBalancer:LoadBalancer",
+                "inputs": {
+                    "__defaults": [
+                        "name"
+                    ],
+                    "name": "public-3c4d",
+                    "internal": false,
+                    "loadBalancerType": "application",
+                    "subnets": [
+                        "subnet-a",
+                        "subnet-b"
+                    ]
+                },
+                "outputs": {},
+                "id": "arn:aws:elasticloadbalancing:us-east-1:123456789012:loadbalancer/app/public-3c4d/1",
+                "provider": "urn:pulumi:prod::shop::pulumi:providers:aws::default_7_8_0::4b2a1c3d-0e5f-4a6b-9c7d-8e9f0a1b2c3d",
+                "parent": "urn:pulumi:prod::shop::pulumi:pulumi:Stack::shop-prod"
+            },
+            "newState": {
+                "urn": "urn:pulumi:prod::shop::aws:lb/loadBalancer:LoadBalancer::public",
+                "custom": true,
+                "type": "aws:lb/loadBalancer:LoadBalancer",
+                "inputs": {
+                    "__defaults": [
+                        "name"
+                    ],
+                    "name": "public-3c4d",
+                    "internal": true,
+                    "loadBalancerType": "application",
+                    "subnets": [
+                        "subnet-a",
+                        "subnet-b"
+                    ]
+                },
+                "outputs": {},
+                "provider": "urn:pulumi:prod::shop::pulumi:providers:aws::default_7_8_0::4b2a1c3d-0e5f-4a6b-9c7d-8e9f0a1b2c3d",
+                "parent": "urn:pulumi:prod::shop::pulumi:pulumi:Stack::shop-prod"
+            },
+            "diffReasons": [
+                "internal"
+            ],
+            "replaceReasons": [
+                "internal"
+            ],
+            "detailedDiff": {
+                "internal": {
+                    "kind": "update-replace",
+                    "inputDiff": true
+                }
+            }
+        }
+    ],
+    "duration": 4120000000,
+    "changeSummary": {
+        "replace": 2,
+        "same": 1
+    }
+}

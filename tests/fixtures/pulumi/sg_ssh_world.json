@@ -1,0 +1,107 @@
+{
+    "config": {
+        "aws:region": "us-east-1",
+        "shop:dbPassword": "[secret]"
+    },
+    "steps": [
+        {
+            "op": "same",
+            "urn": "urn:pulumi:prod::shop::pulumi:pulumi:Stack::shop-prod",
+            "oldState": {
+                "urn": "urn:pulumi:prod::shop::pulumi:pulumi:Stack::shop-prod",
+                "custom": false,
+                "type": "pulumi:pulumi:Stack",
+                "inputs": {},
+                "outputs": {}
+            },
+            "newState": {
+                "urn": "urn:pulumi:prod::shop::pulumi:pulumi:Stack::shop-prod",
+                "custom": false,
+                "type": "pulumi:pulumi:Stack",
+                "inputs": {},
+                "outputs": {}
+            },
+            "detailedDiff": null
+        },
+        {
+            "op": "update",
+            "urn": "urn:pulumi:prod::shop::aws:ec2/securityGroup:SecurityGroup::web",
+            "provider": "urn:pulumi:prod::shop::pulumi:providers:aws::default_7_8_0::4b2a1c3d-0e5f-4a6b-9c7d-8e9f0a1b2c3d",
+            "oldState": {
+                "urn": "urn:pulumi:prod::shop::aws:ec2/securityGroup:SecurityGroup::web",
+                "custom": true,
+                "type": "aws:ec2/securityGroup:SecurityGroup",
+                "inputs": {
+                    "__defaults": [],
+                    "name": "web",
+                    "vpcId": "vpc-0a1b2c3d",
+                    "ingress": [
+                        {
+                            "protocol": "tcp",
+                            "fromPort": 443,
+                            "toPort": 443,
+                            "cidrBlocks": [
+                                "0.0.0.0/0"
+                            ],
+                            "description": "https"
+                        }
+                    ],
+                    "revokeRulesOnDelete": false
+                },
+                "outputs": {},
+                "id": "sg-0123456789abcdef0",
+                "provider": "urn:pulumi:prod::shop::pulumi:providers:aws::default_7_8_0::4b2a1c3d-0e5f-4a6b-9c7d-8e9f0a1b2c3d",
+                "parent": "urn:pulumi:prod::shop::pulumi:pulumi:Stack::shop-prod"
+            },
+            "newState": {
+                "urn": "urn:pulumi:prod::shop::aws:ec2/securityGroup:SecurityGroup::web",
+                "custom": true,
+                "type": "aws:ec2/securityGroup:SecurityGroup",
+                "inputs": {
+                    "__defaults": [],
+                    "name": "web",
+                    "vpcId": "vpc-0a1b2c3d",
+                    "ingress": [
+                        {
+                            "protocol": "tcp",
+                            "fromPort": 443,
+                            "toPort": 443,
+                            "cidrBlocks": [
+                                "0.0.0.0/0"
+                            ],
+                            "description": "https"
+                        },
+                        {
+                            "protocol": "tcp",
+                            "fromPort": 22,
+                            "toPort": 22,
+                            "cidrBlocks": [
+                                "0.0.0.0/0"
+                            ],
+                            "description": "ssh"
+                        }
+                    ],
+                    "revokeRulesOnDelete": false
+                },
+                "outputs": {},
+                "id": "sg-0123456789abcdef0",
+                "provider": "urn:pulumi:prod::shop::pulumi:providers:aws::default_7_8_0::4b2a1c3d-0e5f-4a6b-9c7d-8e9f0a1b2c3d",
+                "parent": "urn:pulumi:prod::shop::pulumi:pulumi:Stack::shop-prod"
+            },
+            "diffReasons": [
+                "ingress"
+            ],
+            "detailedDiff": {
+                "ingress[1]": {
+                    "kind": "add",
+                    "inputDiff": true
+                }
+            }
+        }
+    ],
+    "duration": 4120000000,
+    "changeSummary": {
+        "update": 1,
+        "same": 1
+    }
+}

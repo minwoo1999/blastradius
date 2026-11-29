@@ -1,0 +1,159 @@
+{
+    "config": {
+        "aws:region": "us-east-1",
+        "shop:dbPassword": "[secret]"
+    },
+    "steps": [
+        {
+            "op": "same",
+            "urn": "urn:pulumi:prod::shop::pulumi:pulumi:Stack::shop-prod",
+            "oldState": {
+                "urn": "urn:pulumi:prod::shop::pulumi:pulumi:Stack::shop-prod",
+                "custom": false,
+                "type": "pulumi:pulumi:Stack",
+                "inputs": {},
+                "outputs": {}
+            },
+            "newState": {
+                "urn": "urn:pulumi:prod::shop::pulumi:pulumi:Stack::shop-prod",
+                "custom": false,
+                "type": "pulumi:pulumi:Stack",
+                "inputs": {},
+                "outputs": {}
+            },
+            "detailedDiff": null
+        },
+        {
+            "op": "replace",
+            "urn": "urn:pulumi:prod::shop::aws-native:sqs:Queue::jobs",
+            "provider": "urn:pulumi:prod::shop::pulumi:providers:aws::default_7_8_0::4b2a1c3d-0e5f-4a6b-9c7d-8e9f0a1b2c3d",
+            "oldState": {
+                "urn": "urn:pulumi:prod::shop::aws-native:sqs:Queue::jobs",
+                "custom": true,
+                "type": "aws-native:sqs:Queue",
+                "inputs": {
+                    "queueName": "jobs",
+                    "fifoQueue": false
+                },
+                "outputs": {},
+                "id": "https://sqs.us-east-1.amazonaws.com/1/jobs",
+                "provider": "urn:pulumi:prod::shop::pulumi:providers:aws::default_7_8_0::4b2a1c3d-0e5f-4a6b-9c7d-8e9f0a1b2c3d",
+                "parent": "urn:pulumi:prod::shop::pulumi:pulumi:Stack::shop-prod"
+            },
+            "newState": {
+                "urn": "urn:pulumi:prod::shop::aws-native:sqs:Queue::jobs",
+                "custom": true,
+                "type": "aws-native:sqs:Queue",
+                "inputs": {
+                    "queueName": "jobs.fifo",
+                    "fifoQueue": true
+                },
+                "outputs": {},
+                "provider": "urn:pulumi:prod::shop::pulumi:providers:aws::default_7_8_0::4b2a1c3d-0e5f-4a6b-9c7d-8e9f0a1b2c3d",
+                "parent": "urn:pulumi:prod::shop::pulumi:pulumi:Stack::shop-prod"
+            },
+            "diffReasons": [
+                "fifoQueue",
+                "queueName"
+            ],
+            "replaceReasons": [
+                "fifoQueue"
+            ],
+            "detailedDiff": {
+                "fifoQueue": {
+                    "kind": "update-replace",
+                    "inputDiff": true
+                },
+                "queueName": {
+                    "kind": "update-replace",
+                    "inputDiff": true
+                }
+            }
+        },
+        {
+            "op": "delete",
+            "urn": "urn:pulumi:prod::shop::random:index/randomPet:RandomPet::suffix",
+            "provider": "urn:pulumi:prod::shop::pulumi:providers:aws::default_7_8_0::4b2a1c3d-0e5f-4a6b-9c7d-8e9f0a1b2c3d",
+            "oldState": {
+                "urn": "urn:pulumi:prod::shop::random:index/randomPet:RandomPet::suffix",
+                "custom": true,
+                "type": "random:index/randomPet:RandomPet",
+                "inputs": {
+                    "length": 2
+                },
+                "outputs": {},
+                "id": "happy-otter",
+                "provider": "urn:pulumi:prod::shop::pulumi:providers:aws::default_7_8_0::4b2a1c3d-0e5f-4a6b-9c7d-8e9f0a1b2c3d",
+                "parent": "urn:pulumi:prod::shop::pulumi:pulumi:Stack::shop-prod"
+            },
+            "detailedDiff": null
+        },
+        {
+            "op": "delete",
+            "urn": "urn:pulumi:prod::shop::shop:index:Api::api",
+            "oldState": {
+                "urn": "urn:pulumi:prod::shop::shop:index:Api::api",
+                "custom": false,
+                "type": "shop:index:Api",
+                "inputs": {},
+                "outputs": {},
+                "parent": "urn:pulumi:prod::shop::pulumi:pulumi:Stack::shop-prod"
+            },
+            "detailedDiff": null
+        },
+        {
+            "op": "replace",
+            "urn": "urn:pulumi:prod::shop::aws:dynamodb/table:Table::carts",
+            "provider": "urn:pulumi:prod::shop::pulumi:providers:aws::default_7_8_0::4b2a1c3d-0e5f-4a6b-9c7d-8e9f0a1b2c3d",
+            "oldState": {
+                "urn": "urn:pulumi:prod::shop::aws:dynamodb/table:Table::carts",
+                "custom": true,
+                "type": "aws:dynamodb/table:Table",
+                "inputs": {
+                    "__defaults": [],
+                    "name": "carts",
+                    "hashKey": "id",
+                    "billingMode": "PAY_PER_REQUEST"
+                },
+                "outputs": {},
+                "id": "carts",
+                "provider": "urn:pulumi:prod::shop::pulumi:providers:aws::default_7_8_0::4b2a1c3d-0e5f-4a6b-9c7d-8e9f0a1b2c3d",
+                "parent": "urn:pulumi:prod::shop::pulumi:pulumi:Stack::shop-prod",
+                "protect": true
+            },
+            "newState": {
+                "urn": "urn:pulumi:prod::shop::aws:dynamodb/table:Table::carts",
+                "custom": true,
+                "type": "aws:dynamodb/table:Table",
+                "inputs": {
+                    "__defaults": [],
+                    "name": "carts",
+                    "hashKey": "cartId",
+                    "billingMode": "PAY_PER_REQUEST"
+                },
+                "outputs": {},
+                "provider": "urn:pulumi:prod::shop::pulumi:providers:aws::default_7_8_0::4b2a1c3d-0e5f-4a6b-9c7d-8e9f0a1b2c3d",
+                "parent": "urn:pulumi:prod::shop::pulumi:pulumi:Stack::shop-prod",
+                "protect": true
+            },
+            "diffReasons": [
+                "hashKey"
+            ],
+            "replaceReasons": [
+                "hashKey"
+            ],
+            "detailedDiff": {
+                "hashKey": {
+                    "kind": "update-replace",
+                    "inputDiff": true
+                }
+            }
+        }
+    ],
+    "duration": 4120000000,
+    "changeSummary": {
+        "replace": 2,
+        "delete": 2,
+        "same": 1
+    }
+}

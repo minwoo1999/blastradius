@@ -3,6 +3,7 @@
     blastradius terraform plan.json
     blastradius terraform stacks/            # every plan JSON under a directory
     blastradius kubernetes --base rendered/main --head rendered/pr
+    blastradius pulumi preview.json          # pulumi preview --json > preview.json
 
 Subcommands live in COMMANDS. To add one, write ``add_arguments(parser)`` and
 ``analyze(args) -> Report`` and append a Command. ``analyze`` should set
@@ -143,9 +144,13 @@ def _analyze_terraform(args: argparse.Namespace) -> Report:
         report.inputs = {"": path}
         return report
 
-    merged = Report(source="terraform")
-    for label, (path, plan) in zip(stack_labels([p for p, _ in plans]), plans, strict=True):
-        part = analyze(plan)
+    return _merge("terraform", [(path, analyze(plan)) for path, plan in plans])
+
+
+def _merge(source: str, parts: list[tuple[str, Report]]) -> Report:
+    """One report from several inputs: addresses get a "<stack>: " prefix (see Report.inputs)."""
+    merged = Report(source=source)
+    for label, (path, part) in zip(stack_labels([p for p, _ in parts]), parts, strict=True):
         for item in [*part.changes, *part.findings]:
             item.address = f"{label}: {item.address}"
             item.stack = label
@@ -187,6 +192,62 @@ def _analyze_cloudformation(args: argparse.Namespace) -> Report:
     return report
 
 
+# ---------------------------------------------------------------- pulumi
+
+PREVIEW_HINT = "Create it with: pulumi preview --json > preview.json"
+
+
+def _load_previews(args: list[str]) -> list[tuple[str, object]]:
+    """Resolve preview arguments (files, directories, -) to (display path, parsed JSON), in order, without duplicates."""
+    from .pulumi import load_preview, looks_like_preview, parse_preview_text
+
+    previews: list[tuple[str, object]] = []
+    seen: set[Path] = set()
+    for arg in args:
+        if arg == "-":
+            previews.append(("-", parse_preview_text(sys.stdin.read(), "stdin")))
+            continue
+        path = Path(arg)
+        if path.is_dir():
+            found = []
+            for candidate in sorted([*path.rglob("*.json"), *path.rglob("*.jsonl")]):
+                if any(part.startswith(".") for part in candidate.relative_to(path).parts):
+                    continue  # .pulumi/, .git/ ...
+                try:
+                    doc = load_preview(candidate)
+                except (OSError, UnicodeDecodeError, ValueError):
+                    continue
+                if looks_like_preview(doc):
+                    found.append((candidate, doc))
+            if not found:
+                raise ValueError(f"no Pulumi preview JSON found under {arg}. {PREVIEW_HINT}")
+        else:
+            found = [(path, load_preview(path))]
+        for p, doc in found:
+            if p.resolve() not in seen:
+                seen.add(p.resolve())
+                previews.append((display_path(p), doc))
+    return previews
+
+
+def _add_pulumi(p: argparse.ArgumentParser) -> None:
+    p.add_argument("preview", nargs="+", metavar="PREVIEW",
+                   help="output of `pulumi preview --json` (or its engine events, one JSON object per line), "
+                        "a directory to search for them, or - for stdin")
+
+
+def _analyze_pulumi(args: argparse.Namespace) -> Report:
+    from .pulumi import analyze
+
+    previews = _load_previews(args.preview)
+    if len(previews) == 1:
+        path, doc = previews[0]
+        report = analyze(doc)
+        report.inputs = {"": path}
+        return report
+    return _merge("pulumi", [(path, analyze(doc)) for path, doc in previews])
+
+
 COMMANDS: list[Command] = [
     Command("terraform", "analyze Terraform or OpenTofu plans (terraform show -json plan.out)",
             _add_terraform, _analyze_terraform),
@@ -194,6 +255,7 @@ COMMANDS: list[Command] = [
             _add_kubernetes, _analyze_kubernetes, aliases=("k8s",)),
     Command("cloudformation", "analyze a CloudFormation or CDK change set (describe-change-set JSON)",
             _add_cloudformation, _analyze_cloudformation, aliases=("cfn", "cdk")),
+    Command("pulumi", "analyze Pulumi previews (pulumi preview --json)", _add_pulumi, _analyze_pulumi),
 ]
 
 
