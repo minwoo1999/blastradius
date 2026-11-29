@@ -1,5 +1,5 @@
 name: blastradius
-description: Find what a Terraform plan or Kubernetes manifest change can break before you merge it, and comment on the pull request.
+description: Find what a Terraform plan, CloudFormation change set, Pulumi preview or Kubernetes manifest change can break before you merge it, and comment on the pull request.
 author: minwoo1999
 branding:
   icon: alert-triangle
@@ -7,7 +7,7 @@ branding:
 
 inputs:
   mode:
-    description: "terraform, kubernetes or cloudformation"
+    description: "terraform, kubernetes, cloudformation or pulumi"
     required: true
   plan:
     description: "Terraform mode: plan JSON paths (terraform or tofu show -json plan.out) or directories to search for plans, separated by spaces or newlines. Several plans are merged into one report."
@@ -15,6 +15,10 @@ inputs:
     default: ""
   changeset:
     description: "CloudFormation mode: describe-change-set JSON (aws cloudformation describe-change-set --include-property-values). Works for CDK stacks."
+    required: false
+    default: ""
+  preview:
+    description: "Pulumi mode: pulumi preview --json output paths or directories to search for them, separated by spaces or newlines. Several previews (for example one per stack) are merged into one report."
     required: false
     default: ""
   base:
@@ -107,6 +111,7 @@ runs:
         IN_PLAN: ${{ inputs.plan }}
         IN_BASE: ${{ inputs.base }}
         IN_CHANGESET: ${{ inputs.changeset }}
+        IN_PREVIEW: ${{ inputs.preview }}
         IN_HEAD: ${{ inputs.head }}
         IN_FAIL_ON: ${{ inputs.fail-on }}
         IN_EXPLAIN: ${{ inputs.explain }}
@@ -130,8 +135,12 @@ runs:
           cloudformation)
             [ -n "$IN_CHANGESET" ] || { echo "::error::input 'changeset' is required in cloudformation mode"; exit 1; }
             args=(cloudformation "$IN_CHANGESET") ;;
+          pulumi)
+            read -r -d '' -a previews <<< "$IN_PREVIEW" || true
+            [ "${#previews[@]}" -gt 0 ] || { echo "::error::input 'preview' is required in pulumi mode"; exit 1; }
+            args=(pulumi "${previews[@]}") ;;
           *)
-            echo "::error::input 'mode' must be terraform, kubernetes or cloudformation"; exit 1 ;;
+            echo "::error::input 'mode' must be terraform, kubernetes, cloudformation or pulumi"; exit 1 ;;
         esac
         case "$IN_SARIF" in
           true|false) ;;
