@@ -4,8 +4,9 @@
 
 - First release: Terraform plan analyzer (`TF` rules), Kubernetes manifest diff analyzer (`K8S` rules), markdown/text/JSON reports, `.blastradius.yml` config, optional LLM summary (`--explain`), and a GitHub Action that keeps one sticky PR comment up to date.
 
-## Unreleased
+## 0.2.0
 
+- Pulumi preview analyzer (`blastradius pulumi`, action `mode: pulumi` with input `preview`) with `PUL` rules. Reads `pulumi preview --json` and the engine event stream, maps Pulumi type tokens to the Terraform catalogs through an explicit table (pulumi-aws, pulumi-gcp, pulumi-azure, main azure-native and kubernetes types), runs the Terraform attribute, network and IAM checks on bridged providers, softens findings for `protect` and `retainOnDelete`, and drops secrets while loading.
 - CloudFormation / AWS CDK change set analyzer (`blastradius cloudformation`, aliases `cfn`, `cdk`) with `CFN` rules, including `CFN005` for replacements that fail on a fixed custom name.
 - `--format sarif` for GitHub code scanning; action input `sarif` and output `sarif-path`.
 - Several Terraform/OpenTofu plans in one run (files or directories, e.g. Terragrunt run-all), with per-stack summary.

@@ -4,13 +4,13 @@ build-backend = "hatchling.build"
 
 [project]
 name = "iac-blastradius"
-version = "0.1.0"
-description = "Find what an infrastructure change can break before you merge it: data loss, downtime, failed applies and security widening in Terraform plans and Kubernetes manifest diffs."
+version = "0.2.0"
+description = "Find what an infrastructure change can break before you merge it: data loss, downtime, failed applies and security widening in Terraform plans, CloudFormation change sets, Pulumi previews and Kubernetes manifest diffs."
 readme = "README.md"
 requires-python = ">=3.10"
 license = "Apache-2.0"
 authors = [{ name = "minwoo1999" }]
-keywords = ["terraform", "kubernetes", "helm", "kustomize", "iac", "pull-request", "code-review", "devops", "security"]
+keywords = ["terraform", "pulumi", "cloudformation", "kubernetes", "helm", "kustomize", "iac", "pull-request", "code-review", "devops", "security"]
 classifiers = [
   "Development Status :: 4 - Beta",
   "Environment :: Console",
