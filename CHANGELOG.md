@@ -35,3 +35,4 @@
 ## Unreleased
 
 - Reports carry `notes`: limits of the analysis the reader should know (for example values that could not be compared). Shown in text and markdown, `notes` in JSON; never part of `--fail-on`.
+- `blastradius kubernetes --base-live`: use a live export (`argocd app manifests --source live`, `kubectl get -o yaml`, Flux inventory) as the base. The head side becomes the predicted object after apply (live values for fields the manifest leaves out, fields dropped from `last-applied-configuration` removed, list items matched by name), so server defaults are not reported as changes. Argo CD masked Secret values are not compared and a note says so. No cluster access: the export is a file (#3).

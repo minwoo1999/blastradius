@@ -1,0 +1,87 @@
+# argocd app manifests shop --source live (trimmed): server defaults, status, masked Secret
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+  namespace: shop
+  uid: 6b1f0c2e-1111-4c3a-9d55-0b5d4c2f9a10
+  resourceVersion: "918273"
+  generation: 7
+  creationTimestamp: "2026-10-01T02:03:04Z"
+  labels: {app: web}
+  annotations:
+    deployment.kubernetes.io/revision: "7"
+    kubectl.kubernetes.io/last-applied-configuration: '{"apiVersion":"apps/v1","kind":"Deployment","metadata":{"annotations":{},"labels":{"app":"web"},"name":"web","namespace":"shop"},"spec":{"replicas":3,"selector":{"matchLabels":{"app":"web"}},"template":{"metadata":{"labels":{"app":"web"}},"spec":{"containers":[{"name":"web","image":"ghcr.io/acme/web:1.4.0","ports":[{"containerPort":8080}],"env":[{"name":"LOG_LEVEL","value":"info"},{"name":"LEGACY_MODE","value":"1"}]}]}}}}'
+spec:
+  replicas: 3
+  revisionHistoryLimit: 10
+  progressDeadlineSeconds: 600
+  selector: {matchLabels: {app: web}}
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: {maxSurge: 25%, maxUnavailable: 25%}
+  template:
+    metadata:
+      creationTimestamp: null
+      labels: {app: web}
+    spec:
+      containers:
+        - name: web
+          image: ghcr.io/acme/web:1.4.0
+          imagePullPolicy: IfNotPresent
+          ports: [{containerPort: 8080, protocol: TCP}]
+          env:
+            - {name: LOG_LEVEL, value: info}
+            - {name: LEGACY_MODE, value: "1"}
+          resources: {}
+          terminationMessagePath: /dev/termination-log
+          terminationMessagePolicy: File
+      dnsPolicy: ClusterFirst
+      restartPolicy: Always
+      schedulerName: default-scheduler
+      securityContext: {}
+      terminationGracePeriodSeconds: 30
+status:
+  availableReplicas: 3
+  readyReplicas: 3
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: web
+  namespace: shop
+  uid: 0d2c7a9e-2222-4f61-8a7e-2a3b4c5d6e7f
+  resourceVersion: "918001"
+spec:
+  clusterIP: 10.96.14.27
+  clusterIPs: [10.96.14.27]
+  internalTrafficPolicy: Cluster
+  ipFamilies: [IPv4]
+  ipFamilyPolicy: SingleStack
+  ports: [{port: 80, protocol: TCP, targetPort: 8080}]
+  selector: {app: web}
+  sessionAffinity: None
+  type: ClusterIP
+status:
+  loadBalancer: {}
+---
+apiVersion: v1
+kind: Secret
+metadata: {name: web-env, namespace: shop}
+type: Opaque
+data:
+  API_TOKEN: "++++++++"
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: uploads
+  namespace: shop
+  annotations: {pv.kubernetes.io/bind-completed: "yes"}
+spec:
+  accessModes: [ReadWriteOnce]
+  resources: {requests: {storage: 10Gi}}
+  storageClassName: gp3
+  volumeMode: Filesystem
+  volumeName: pvc-4f1b2c3d-3333-4e5f-8a9b-0c1d2e3f4a5b
+status: {phase: Bound}

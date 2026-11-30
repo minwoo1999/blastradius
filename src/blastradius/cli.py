@@ -167,12 +167,22 @@ def _merge(source: str, parts: list[tuple[str, Report]]) -> Report:
 def _add_kubernetes(p: argparse.ArgumentParser) -> None:
     p.add_argument("--base", required=True, help="manifests before the change: YAML file, directory, or - for stdin")
     p.add_argument("--head", required=True, help="manifests after the change: YAML file or directory")
+    p.add_argument("--base-live", action="store_true",
+                   help="--base is a live export (argocd app manifests --source live, kubectl get -o yaml), "
+                        "not rendered manifests: server defaults are not reported as changes")
 
 
 def _analyze_kubernetes(args: argparse.Namespace) -> Report:
     from .kubernetes import analyze, load_manifests
 
-    report = analyze(load_manifests(args.base), load_manifests(args.head))
+    base, head = load_manifests(args.base), load_manifests(args.head)
+    notes: list[str] = []
+    if args.base_live:
+        from .kubernetes.live import predict
+
+        base, head, notes = predict(base, head)
+    report = analyze(base, head)
+    report.notes += notes
     report.inputs = {"": display_path(args.head)}
     return report
 
