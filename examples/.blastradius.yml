@@ -5,3 +5,12 @@ ignore:
   - TF001:aws_s3_bucket.logs   # drop a rule on matching addresses (fnmatch globs allowed)
 severity:
   K8S020: low                  # change a rule's severity
+protect:                       # BR001: deleting or replacing these is critical (see docs/policy.md)
+  - address: "module.prod.aws_db_instance.*"
+    reason: "Orders database; restore takes 4h"
+  - type: "PersistentVolumeClaim"
+    address: "PersistentVolumeClaim/payments/*"
+deny:                          # BR002: changes that need another team
+  - type: "aws_iam_*"
+    actions: [create, update]
+    reason: "IAM changes go through the platform team"
