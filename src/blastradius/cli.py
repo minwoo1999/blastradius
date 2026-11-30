@@ -171,17 +171,24 @@ def _add_kubernetes(p: argparse.ArgumentParser) -> None:
     p.add_argument("--base-live", action="store_true",
                    help="--base is a live export (argocd app manifests --source live, kubectl get -o yaml), "
                         "not rendered manifests: server defaults are not reported as changes")
+    p.add_argument("--field-manager", metavar="NAME",
+                   help="with --base-live: the server-side apply field manager that applies these manifests "
+                        "(argocd-controller, kustomize-controller, kubectl ...). Fields it owned in "
+                        "metadata.managedFields that the manifests drop are predicted as removed. Default: "
+                        "last-applied annotation if present, else the one known GitOps Apply manager")
 
 
 def _analyze_kubernetes(args: argparse.Namespace) -> Report:
     from .kubernetes import analyze, load_manifests
 
+    if args.field_manager is not None and not args.base_live:
+        raise ValueError("--field-manager needs --base-live")
     base, head = load_manifests(args.base), load_manifests(args.head)
     notes: list[str] = []
     if args.base_live:
         from .kubernetes.live import predict
 
-        base, head, notes = predict(base, head)
+        base, head, notes = predict(base, head, args.field_manager)
     report = analyze(base, head)
     report.notes += notes
     report.inputs = {"": display_path(args.head)}

@@ -1,0 +1,211 @@
+# kubectl get deploy,svc,pvc -n shop -o yaml --show-managed-fields (trimmed), applied by Flux:
+# kustomize-controller owns what the manifests set (server-side apply, no last-applied annotation),
+# the HPA owns spec.replicas through the scale subresource, someone ran `kubectl edit` on FEATURE_X.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+  namespace: shop
+  uid: 7c2e1d3f-4444-4b5a-8c6d-1e2f3a4b5c6d
+  resourceVersion: "1203344"
+  generation: 12
+  creationTimestamp: "2026-10-01T02:03:04Z"
+  labels:
+    app: web
+    kustomize.toolkit.fluxcd.io/name: shop
+    kustomize.toolkit.fluxcd.io/namespace: flux-system
+  annotations:
+    deployment.kubernetes.io/revision: "9"
+  managedFields:
+    - manager: kustomize-controller
+      operation: Apply
+      apiVersion: apps/v1
+      time: "2026-11-28T09:00:00Z"
+      fieldsType: FieldsV1
+      fieldsV1:
+        f:metadata:
+          f:labels:
+            f:app: {}
+            f:kustomize.toolkit.fluxcd.io/name: {}
+            f:kustomize.toolkit.fluxcd.io/namespace: {}
+        f:spec:
+          f:selector: {}
+          f:template:
+            f:metadata:
+              f:labels:
+                f:app: {}
+            f:spec:
+              f:containers:
+                k:{"name":"web"}:
+                  .: {}
+                  f:args: {}
+                  f:env:
+                    k:{"name":"FEATURE_X"}:
+                      .: {}
+                      f:name: {}
+                      f:value: {}
+                    k:{"name":"LEGACY_MODE"}:
+                      .: {}
+                      f:name: {}
+                      f:value: {}
+                    k:{"name":"LOG_LEVEL"}:
+                      .: {}
+                      f:name: {}
+                      f:value: {}
+                  f:image: {}
+                  f:name: {}
+                  f:ports:
+                    k:{"containerPort":8080,"protocol":"TCP"}:
+                      .: {}
+                      f:containerPort: {}
+              f:volumes:
+                k:{"name":"cache"}:
+                  .: {}
+                  f:emptyDir: {}
+                  f:name: {}
+    - manager: kubectl-edit
+      operation: Update
+      apiVersion: apps/v1
+      time: "2026-11-20T03:10:00Z"
+      fieldsType: FieldsV1
+      fieldsV1:
+        f:spec:
+          f:template:
+            f:spec:
+              f:containers:
+                k:{"name":"web"}:
+                  f:env:
+                    k:{"name":"FEATURE_X"}:
+                      .: {}
+                      f:name: {}
+                      f:value: {}
+    - manager: kube-controller-manager
+      operation: Update
+      apiVersion: autoscaling/v2
+      subresource: scale
+      time: "2026-11-29T22:41:00Z"
+      fieldsType: FieldsV1
+      fieldsV1:
+        f:spec:
+          f:replicas: {}
+    - manager: kube-controller-manager
+      operation: Update
+      apiVersion: apps/v1
+      subresource: status
+      time: "2026-11-29T22:42:00Z"
+      fieldsType: FieldsV1
+      fieldsV1:
+        f:metadata:
+          f:annotations:
+            .: {}
+            f:deployment.kubernetes.io/revision: {}
+        f:status:
+          f:availableReplicas: {}
+          f:readyReplicas: {}
+spec:
+  replicas: 5
+  revisionHistoryLimit: 10
+  progressDeadlineSeconds: 600
+  selector: {matchLabels: {app: web}}
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: {maxSurge: 25%, maxUnavailable: 25%}
+  template:
+    metadata:
+      creationTimestamp: null
+      labels: {app: web}
+    spec:
+      containers:
+        - name: web
+          image: ghcr.io/acme/web:1.4.0
+          args: [--listen=:8080, --legacy]
+          imagePullPolicy: IfNotPresent
+          ports: [{containerPort: 8080, protocol: TCP}]
+          env:
+            - {name: LOG_LEVEL, value: info}
+            - {name: LEGACY_MODE, value: "1"}
+            - {name: FEATURE_X, value: "on"}
+          resources: {}
+          terminationMessagePath: /dev/termination-log
+          terminationMessagePolicy: File
+          volumeMounts: []
+      volumes:
+        - name: cache
+          emptyDir: {}
+      dnsPolicy: ClusterFirst
+      restartPolicy: Always
+      schedulerName: default-scheduler
+      securityContext: {}
+      terminationGracePeriodSeconds: 30
+status:
+  availableReplicas: 5
+  readyReplicas: 5
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: web
+  namespace: shop
+  labels: {app: web}
+  managedFields:
+    - manager: kustomize-controller
+      operation: Apply
+      apiVersion: v1
+      fieldsType: FieldsV1
+      fieldsV1:
+        f:metadata:
+          f:labels:
+            f:app: {}
+        f:spec:
+          f:ports:
+            k:{"port":80,"protocol":"TCP"}:
+              .: {}
+              f:port: {}
+              f:targetPort: {}
+          f:selector: {}
+spec:
+  clusterIP: 10.96.14.27
+  clusterIPs: [10.96.14.27]
+  internalTrafficPolicy: Cluster
+  ipFamilies: [IPv4]
+  ipFamilyPolicy: SingleStack
+  ports: [{port: 80, protocol: TCP, targetPort: 8080}]
+  selector: {app: web}
+  sessionAffinity: None
+  type: ClusterIP
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: uploads
+  namespace: shop
+  annotations: {pv.kubernetes.io/bind-completed: "yes"}
+  managedFields:
+    - manager: kustomize-controller
+      operation: Apply
+      apiVersion: v1
+      fieldsType: FieldsV1
+      fieldsV1:
+        f:spec:
+          f:accessModes: {}
+          f:resources:
+            f:requests:
+              f:storage: {}
+          f:storageClassName: {}
+    - manager: kube-controller-manager
+      operation: Update
+      apiVersion: v1
+      fieldsType: FieldsV1
+      fieldsV1:
+        f:metadata:
+          f:annotations:
+            .: {}
+            f:pv.kubernetes.io/bind-completed: {}
+        f:spec:
+          f:volumeName: {}
+spec:
+  accessModes: [ReadWriteOnce]
+  resources: {requests: {storage: 10Gi}}
+  storageClassName: gp3
+  volumeMode: Filesystem
+  volumeName: pvc-4f1b2c3d-3333-4e5f-8a9b-0c1d2e3f4a5b

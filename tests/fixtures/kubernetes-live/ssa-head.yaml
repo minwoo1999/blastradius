@@ -1,0 +1,41 @@
+# rendered from the pull request (kustomize build): image bumped, LEGACY_MODE and FEATURE_X dropped,
+# --legacy dropped from args, no replicas (the HPA scales the Deployment)
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+  namespace: shop
+  labels:
+    app: web
+    kustomize.toolkit.fluxcd.io/name: shop
+    kustomize.toolkit.fluxcd.io/namespace: flux-system
+spec:
+  selector: {matchLabels: {app: web}}
+  template:
+    metadata: {labels: {app: web}}
+    spec:
+      containers:
+        - name: web
+          image: ghcr.io/acme/web:1.5.0
+          args: [--listen=:8080]
+          ports: [{containerPort: 8080}]
+          env:
+            - {name: LOG_LEVEL, value: info}
+      volumes:
+        - name: cache
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: web, namespace: shop, labels: {app: web}}
+spec:
+  ports: [{port: 80, targetPort: 8080}]
+  selector: {app: web}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: {name: uploads, namespace: shop}
+spec:
+  accessModes: [ReadWriteOnce]
+  resources: {requests: {storage: 10Gi}}
+  storageClassName: gp3
