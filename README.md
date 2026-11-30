@@ -123,6 +123,19 @@ blastradius kubernetes --base-live --base live.yaml --head head.yaml
 
 With `--base-live` the base is a live export instead of rendered manifests, so drift is part of the review and server defaults (`clusterIP`, `volumeName`, `protocol: TCP` ...) are not reported as changes. blastradius only reads the file; it never connects to the cluster. Action input `base-live: "true"`, example [examples/argocd-live-pr.yml](examples/argocd-live-pr.yml), details [docs/gitops.md](docs/gitops.md).
 
+Server-side apply (Argo CD `ServerSideApply=true`, Flux, `kubectl apply --server-side`) is followed through `metadata.managedFields`: fields only your controller owned are pruned, fields another manager owns (an HPA's `replicas`, a `kubectl edit`) stay. Name the manager with `--field-manager` (Action input `field-manager`) or let blastradius pick the single GitOps manager it finds.
+
+### Coding agents (MCP)
+
+`blastradius mcp` runs a Model Context Protocol server on stdio, so Codex, Claude Code and Cursor can check a Terraform, Kubernetes, CloudFormation or Pulumi change before opening the pull request.
+
+```bash
+codex mcp add blastradius -- blastradius mcp        # Codex CLI
+claude mcp add blastradius -- blastradius mcp       # Claude Code
+```
+
+Tools: `analyze_terraform_plan`, `analyze_kubernetes`, `analyze_cloudformation`, `analyze_pulumi`, `list_rules`. The server only reads files below its working directory. Details in [docs/mcp.md](docs/mcp.md); notes for agents working on this repository are in [AGENTS.md](AGENTS.md).
+
 ## GitHub Action
 
 ```yaml
@@ -236,8 +249,8 @@ Every finding has a stable id, a severity, the exact evidence that triggered it 
 
 | Id | Category | Catches |
 |---|---|---|
-| `K8S001` | apply-failure | Immutable fields changed: workload selectors, StatefulSet `volumeClaimTemplates`/`serviceName`, Job templates, Service `clusterIP`, PVC spec (including shrinking storage), StorageClass parameters, `immutable: true` ConfigMaps/Secrets, binding `roleRef` |
-| `K8S002` | data-loss | PVC, PV (`reclaimPolicy: Delete`), Namespace (with a count of what lives in it), CRD (with a count of its custom resources) or StatefulSet deleted |
+| `K8S001` | apply-failure | Immutable fields changed: workload selectors, StatefulSet `volumeClaimTemplates`/`serviceName`, Job templates, Service `clusterIP`, PVC spec (including shrinking storage), StorageClass parameters, `immutable: true` ConfigMaps/Secrets, binding `roleRef`, CloudNativePG `Cluster` storage shrink or `walStorage`/tablespace removal (rejected by the operator webhook) |
+| `K8S002` | data-loss | PVC, PV (`reclaimPolicy: Delete`), Namespace (with a count of what lives in it, including stateful custom resources), CRD (with a count of its custom resources) or StatefulSet deleted; operator-managed data stores deleted: CloudNativePG, Zalando postgres-operator, Crunchy PGO, ECK Elasticsearch, RabbitMQ, Strimzi (Kafka, KafkaNodePool, KafkaTopic), MySQL InnoDBCluster, MongoDB Community, Percona XtraDB / MongoDB. Severity follows what the operator does with the volumes (`volumeClaimDeletePolicy`, `deleteClaim`, `whenDeleted`, `delete-*-pvc` finalizers) |
 | `K8S003` | downtime | Workloads or Services deleted, replicas to 0, **Service selector no longer matching any pods**, `targetPort` matching no container port, load balancer replaced, `Recreate` strategy, `maxUnavailable` covering every replica |
 | `K8S010` | security | Newly privileged containers, dangerous `hostPath` mounts, host namespaces, privilege escalation, running as root, dangerous capabilities |
 | `K8S011` | security | RBAC widened: wildcards, `escalate`/`bind`/`impersonate`, `pods/exec`, secret reads, bindings to `cluster-admin` or to anonymous / all-authenticated groups |
@@ -327,8 +340,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for how to add a rule. False positives ar
 
 ## Roadmap
 
-- Server-side apply field ownership for `--base-live`
-- More provider catalogs on request
+- More operator and provider catalogs on request (open an issue with the CRD and its deletion semantics)
 
 ## License
 

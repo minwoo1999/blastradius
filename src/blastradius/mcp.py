@@ -44,8 +44,10 @@ RULES: list[tuple[str, str, str]] = [
     ("TF012", "security", "Public exposure: publicly accessible databases, weakened S3 public access block, public ACLs, open Cloud SQL"),
     ("TF013", "security", "Encryption at rest or in transit disabled or removed"),
     ("TF014", "reliability", "Audit logging stopped or deleted (CloudTrail, flow logs, Config, GuardDuty), Multi-AZ / HA turned off"),
-    ("K8S001", "apply-failure", "Immutable field changed (selectors, volumeClaimTemplates, Job templates, Service clusterIP, PVC spec, roleRef)"),
-    ("K8S002", "data-loss", "PVC, PV, Namespace, CRD or StatefulSet deleted"),
+    ("K8S001", "apply-failure", "Immutable field changed (selectors, volumeClaimTemplates, Job templates, Service clusterIP, PVC spec, roleRef, "
+                                         "CloudNativePG storage shrink)"),
+    ("K8S002", "data-loss", "PVC, PV, Namespace, CRD, StatefulSet or operator data store (CloudNativePG, Strimzi, ECK, "
+                                     "RabbitMQ, MongoDB, MySQL, Percona ...) deleted"),
     ("K8S003", "downtime", "Workload or Service deleted, replicas to 0, Service selector matching no pods, Recreate strategy"),
     ("K8S010", "security", "Privileged containers, hostPath, host namespaces, privilege escalation, root, dangerous capabilities"),
     ("K8S011", "security", "RBAC widened: wildcards, escalate/bind/impersonate, pods/exec, secret reads, cluster-admin or anonymous bindings"),
