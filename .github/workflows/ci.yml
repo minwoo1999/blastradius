@@ -56,6 +56,17 @@ jobs:
           base-live: "true"
           fail-on: high
           comment: "false"
+      - name: Kubernetes mode, live base with server-side apply
+        id: k8s_ssa
+        uses: ./
+        with:
+          mode: kubernetes
+          base: tests/fixtures/kubernetes-live/ssa-live.yaml
+          head: tests/fixtures/kubernetes-live/ssa-head.yaml
+          base-live: "true"
+          field-manager: kustomize-controller
+          fail-on: high
+          comment: "false"
       - name: CloudFormation mode
         id: cfn
         uses: ./
@@ -82,11 +93,13 @@ jobs:
           TF_COUNT: ${{ steps.tf.outputs.findings-count }}
           K8S_COUNT: ${{ steps.k8s.outputs.findings-count }}
           K8S_LIVE_COUNT: ${{ steps.k8s_live.outputs.findings-count }}
+          K8S_SSA_COUNT: ${{ steps.k8s_ssa.outputs.findings-count }}
         run: |
           echo "terraform: $TF_MAX ($TF_COUNT findings), kubernetes: $K8S_COUNT findings"
           test "$TF_COUNT" -gt 0
           test "$K8S_COUNT" -gt 0
           test "$K8S_LIVE_COUNT" -eq 0
+          test "$K8S_SSA_COUNT" -eq 0
           test "$CFN_COUNT" -gt 0
           test "$PULUMI_MAX" = critical
           python3 -c "import json,sys; d=json.load(open(sys.argv[1])); assert d['version']=='2.1.0' and d['runs'][0]['results']" "$CFN_SARIF"
