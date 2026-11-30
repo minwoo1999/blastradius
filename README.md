@@ -61,14 +61,16 @@ terraform show -json plan.out > plan.json
 blastradius terraform plan.json --fail-on high
 ```
 
-Kubernetes (anything that renders to YAML works: Helm, Kustomize, jsonnet, plain files):
+Kubernetes (blastradius renders the working tree and the base ref for you):
 
 ```bash
-git worktree add /tmp/base origin/main
-helm template app /tmp/base/charts/app > base.yaml
-helm template app ./charts/app        > head.yaml
+blastradius kubernetes --kustomize k8s/overlays/prod --fail-on high
+blastradius kubernetes --helm charts/app --values charts/app/values-prod.yaml --fail-on high
+# already have rendered YAML (jsonnet, plain files)?
 blastradius kubernetes --base base.yaml --head head.yaml --fail-on high
 ```
+
+Base defaults to `origin/HEAD` (else `main`); change it with `--base-ref`. Rendering needs `kubectl` (or `kustomize`) or `helm` on `PATH`. See [docs/render.md](docs/render.md).
 
 Output formats: `--format text` (default), `markdown` (PR comment), `json` (for other tools) and `sarif` (GitHub code scanning). `--quiet` prints nothing when there are no findings; the exit code and any `--output` file are unchanged. Exit codes: `0` ok, `1` a finding reached `--fail-on`, `2` input, usage or internal error (a crash never exits `1`, so it cannot be mistaken for "risk found").
 
@@ -213,7 +215,7 @@ docker run --rm -v "$PWD:/work" ghcr.io/minwoo1999/blastradius terraform plan.js
 docker run --rm -i -v "$PWD:/work" ghcr.io/minwoo1999/blastradius mcp      # MCP server on stdio
 ```
 
-Images are published for `linux/amd64` and `linux/arm64` on every release (`latest`, `X.Y`, `X.Y.Z`) and run as a non-root user.
+Images are published for `linux/amd64` and `linux/arm64` on every release (`latest`, `X.Y`, `X.Y.Z`) and run as a non-root user. The image has no `kubectl` or `helm`: pass rendered YAML (`--base`/`--head`) to it.
 
 ## GitLab CI and Atlantis
 
@@ -229,7 +231,7 @@ Catch a risky manifest change before it leaves your machine. Add to `.pre-commit
 ```yaml
 repos:
   - repo: https://github.com/minwoo1999/blastradius
-    rev: v0.5.0
+    rev: v0.6.0
     hooks:
       - id: blastradius-k8s          # staged manifests vs HEAD
         args: [--fail-on, high]      # default; any blastradius option works (--ignore, --config, ...)

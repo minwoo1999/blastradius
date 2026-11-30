@@ -45,6 +45,7 @@
 - `--base-live` follows server-side apply: without a last-applied annotation (Argo CD `ServerSideApply=true`, Flux, `kubectl apply --server-side`) the prediction uses `metadata.managedFields`. Fields only our manager owned are removed, fields co-owned by another manager (HPA replicas, `kubectl edit`) stay, and list items are matched by their managedFields keys. New `--field-manager NAME` option, Action input `field-manager` and MCP argument `field_manager`; when several GitOps managers applied an object, nothing is pruned and a note lists them.
 - Kubernetes: `K8S002` covers operator custom resources that hold data (CloudNativePG, Zalando, Crunchy PGO, ECK, RabbitMQ, Strimzi, MySQL InnoDBCluster, MongoDB Community, Percona), with severity softened by the fields the operators document; `K8S001` flags CloudNativePG storage shrink and walStorage/tablespace removal. Each entry was checked against the operator's documentation or source.
 
-## Unreleased
+## 0.6.0
 
 - Container image `ghcr.io/minwoo1999/blastradius` (amd64, arm64, non-root) published on each release; CI builds it and smoke-tests the CLI exit code and the MCP handshake on every change.
+- kubernetes: `--kustomize DIR` / `--helm CHART_DIR` (with `--values`, `--set`, `--release`, `--namespace`, `--base-ref`) render head from the working tree and base from a git ref, without touching the index or `.git/worktrees`. Available in the CLI, the MCP `analyze_kubernetes` tool and the Action (`kustomize`, `helm-chart`, `helm-values`, `helm-set`, `base-ref` inputs); a path missing at the base ref is an empty base (all creates). The Kustomize and Helm examples are now one checkout and one step.
