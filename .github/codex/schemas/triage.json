@@ -1,0 +1,13 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["verdict", "rule_id", "suspected_file", "summary", "reproduction", "next_step"],
+  "properties": {
+    "verdict": {"type": "string", "enum": ["confirmed", "needs-repro", "not-applicable"]},
+    "rule_id": {"type": "string"},
+    "suspected_file": {"type": "string"},
+    "summary": {"type": "string"},
+    "reproduction": {"type": "string"},
+    "next_step": {"type": "string"}
+  }
+}
