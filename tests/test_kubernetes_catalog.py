@@ -5,6 +5,8 @@ from __future__ import annotations
 import copy
 from pathlib import Path
 
+import pytest
+
 from blastradius.kubernetes import analyze, load_manifests
 from blastradius.kubernetes.catalog import CATALOG
 from blastradius.model import Severity
@@ -102,3 +104,53 @@ def test_custom_resource_outside_the_catalog_has_no_finding():
 def test_catalog_entries_have_a_group_kind_and_remediation():
     for (group, kind), entry in CATALOG.items():
         assert "." in group and kind and entry.noun and entry.remediation
+
+
+# ---------------------------------------------------------------- volumes deleted with the resource
+
+
+def test_zalando_postgresql_deletion_is_critical():
+    obj = cr("acid.zalan.do/v1", "postgresql", spec={"numberOfInstances": 2, "volume": {"size": "50Gi"}})
+    f = only_one(deleted(obj))
+    assert f.severity == Severity.CRITICAL and "deleted with it" in f.title
+    assert f.evidence == ["spec.numberOfInstances: 2", "spec.volume.size: 50Gi"]
+
+
+@pytest.mark.parametrize("repos, severity_text", [
+    ([{"name": "repo1", "volume": {}}], "none (volume repository only)"),
+    ([{"name": "repo1", "volume": {}}, {"name": "repo2", "s3": {"bucket": "b"}}], "s3"),
+])
+def test_pgo_deletion_is_critical_and_reports_the_off_cluster_repository(repos, severity_text):
+    obj = cr("postgres-operator.crunchydata.com/v1beta1", "PostgresCluster",
+             spec={"postgresVersion": 16, "backups": {"pgbackrest": {"repos": repos}}})
+    f = only_one(deleted(obj))
+    assert f.severity == Severity.CRITICAL
+    assert f"off-cluster pgBackRest repository: {severity_text}" in f.evidence
+
+
+@pytest.mark.parametrize("policy, severity, evidence", [
+    (None, Severity.CRITICAL, "spec.volumeClaimDeletePolicy: DeleteOnScaledownAndClusterDeletion (default)"),
+    ("DeleteOnScaledownAndClusterDeletion", Severity.CRITICAL,
+     "spec.volumeClaimDeletePolicy: DeleteOnScaledownAndClusterDeletion"),
+    ("DeleteOnScaledownOnly", Severity.HIGH, "spec.volumeClaimDeletePolicy: DeleteOnScaledownOnly"),
+])
+def test_eck_elasticsearch_severity_follows_volume_claim_delete_policy(policy, severity, evidence):
+    spec: dict = {"version": "8.15.0", "nodeSets": [{"name": "data", "count": 3}]}
+    if policy:
+        spec["volumeClaimDeletePolicy"] = policy
+    f = only_one(deleted(cr("elasticsearch.k8s.elastic.co/v1", "Elasticsearch", spec=spec)))
+    assert f.severity == severity and f.evidence[0] == evidence and "spec.nodeSets: data" in f.evidence
+
+
+@pytest.mark.parametrize("override, severity, evidence", [
+    (None, Severity.CRITICAL, "(unset, operator default Delete)"),
+    ({"persistentVolumeClaimRetentionPolicy": {"whenDeleted": "Delete"}}, Severity.CRITICAL, ": Delete"),
+    ({"persistentVolumeClaimRetentionPolicy": {"whenDeleted": "Retain"}}, Severity.HIGH, ": Retain"),
+])
+def test_rabbitmq_cluster_severity_follows_the_statefulset_override(override, severity, evidence):
+    spec: dict = {"replicas": 3, "persistence": {"storage": "20Gi"}}
+    if override:
+        spec["override"] = {"statefulSet": {"spec": override}}
+    f = only_one(deleted(cr("rabbitmq.com/v1beta1", "RabbitmqCluster", spec=spec)))
+    assert f.severity == severity
+    assert f.evidence[-1].endswith(evidence) and "spec.persistence.storage: 20Gi" in f.evidence
