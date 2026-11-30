@@ -49,3 +49,15 @@ before you open the pull request. Register the MCP server (`blastradius mcp`) an
 tool with `fail_on: "high"`; if `blocked` is true, fix the change or explain each finding in the pull
 request. Setup for Codex CLI, Claude Code and Cursor, the tool list and the path restriction are in
 [docs/mcp.md](docs/mcp.md).
+
+## Codex automation in this repository
+
+Codex (via `openai/codex-action`) reviews pull requests against this file, drafts the Highlights
+section of releases and triages false-positive issues. Details, the secret and fork safety are in
+[docs/codex.md](docs/codex.md); the prompts are in `.github/codex/prompts/`.
+
+- The review reads the **base branch** copy of this file. Changes to `AGENTS.md` or the prompts take
+  effect after they merge.
+- Treat review comments as a second opinion: fix real findings, answer wrong ones in the pull request.
+- Workflow changes keep every `uses:` pinned to a full commit sha with a `# vX.Y.Z` comment, never
+  use `pull_request_target`, and set `permissions` on every job. `tests/test_workflows.py` checks this.

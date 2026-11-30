@@ -34,3 +34,12 @@ Rules live in `src/blastradius/terraform/` and `src/blastradius/kubernetes/`.
 ## Pull requests
 
 Keep PRs focused, include tests, and describe a real-world case the change catches. False positives are bugs too: please report them with a minimal fixture.
+
+## Codex automation
+
+Pull requests from this repository get an automated Codex review (one sticky comment, updated on each
+push) that checks the conventions in `AGENTS.md`: a test and a negative case per rule or catalog
+entry, no new runtime dependency, redaction never weakened, rule tables updated. Pull requests from
+forks are not reviewed automatically (forks receive no secrets); a maintainer reviews them. Add the
+label `skip-codex` to opt a pull request out. Release highlights and false-positive triage also use
+Codex; see [docs/codex.md](docs/codex.md).
