@@ -182,6 +182,22 @@ With `sarif: true` the action also writes a SARIF 2.1.0 file. Upload it yourself
 
 Findings have no line numbers, so each alert points at line 1 of the plan file (or the `head` manifests in kubernetes mode) and names the resource address. Fingerprints are built from the rule id, address and title, so an unchanged finding stays one alert across pushes. Severities map to `error` (critical, high), `warning` (medium) and `note` (low, info); security findings also carry a `security-severity` score. From the command line: `blastradius terraform plan.json --format sarif -o blastradius.sarif`.
 
+## pre-commit
+
+Catch a risky manifest change before it leaves your machine. Add to `.pre-commit-config.yaml`:
+
+```yaml
+repos:
+  - repo: https://github.com/minwoo1999/blastradius
+    rev: v0.3.0
+    hooks:
+      - id: blastradius-k8s          # staged manifests vs HEAD
+        args: [--fail-on, high]      # default; any blastradius option works (--ignore, --config, ...)
+      # - id: blastradius-terraform  # only runs when a *plan*.json file is staged
+```
+
+`blastradius-k8s` compares the staged version of each changed YAML/JSON manifest with the one in `HEAD`, so unstaged edits are ignored, and it also picks up manifests you deleted (`git rm`), which pre-commit itself never passes to a hook. It needs rendered manifests: for Helm or Kustomize sources, run it on the rendered output or use the GitHub Action. The hook exits `1` when a finding is at or above `--fail-on` and prints nothing when the change is clean.
+
 ## Rules
 
 Every finding has a stable id, a severity, the exact evidence that triggered it and a suggested fix.

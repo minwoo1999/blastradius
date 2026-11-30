@@ -27,6 +27,7 @@ dev = ["pytest>=8", "ruff>=0.6"]
 
 [project.scripts]
 blastradius = "blastradius.cli:main"
+blastradius-pre-commit = "blastradius.precommit:main"
 
 [project.urls]
 Homepage = "https://github.com/minwoo1999/blastradius"

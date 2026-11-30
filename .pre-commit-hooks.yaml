@@ -1,0 +1,15 @@
+- id: blastradius-k8s
+  name: blastradius (Kubernetes manifests)
+  description: Compare staged Kubernetes manifests with HEAD and block data loss, downtime and security widening.
+  entry: blastradius-pre-commit k8s
+  language: python
+  files: \.(ya?ml|json)$
+  exclude: (^|/)(\.pre-commit-config|\.pre-commit-hooks|\.github/.*|Chart|values[^/]*|kustomization)\.ya?ml$
+  require_serial: true
+- id: blastradius-terraform
+  name: blastradius (Terraform plan JSON)
+  description: Run blastradius on a staged `terraform show -json` plan file.
+  entry: blastradius-pre-commit terraform
+  language: python
+  files: (^|/)[^/]*plan[^/]*\.json$
+  require_serial: true
