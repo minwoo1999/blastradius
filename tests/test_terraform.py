@@ -242,6 +242,21 @@ def test_destroy_before_create_compute_replace_is_high():
 
 
 @pytest.mark.parametrize("rtype", [
+    "oci_database_autonomous_database", "oci_objectstorage_bucket", "oci_core_volume", "oci_kms_key",
+])
+def test_stateful_catalog_oci(rtype):
+    f = only(analyze(plan(rc(f"{rtype}.x", rtype, ["delete"], {}, None))), "TF001")
+    assert f.severity is Severity.CRITICAL
+
+
+@pytest.mark.parametrize("rtype", ["oci_core_instance", "oci_load_balancer_load_balancer", "oci_containerengine_cluster"])
+def test_traffic_catalog_oci(rtype):
+    f = only(analyze(plan(rc(f"{rtype}.x", rtype, ["delete", "create"], {"shape": "a"}, {"shape": "b"},
+                             replace_paths=[["shape"]]))), "TF003")
+    assert f.severity is Severity.HIGH
+
+
+@pytest.mark.parametrize("rtype", [
     "cloudflare_r2_bucket", "cloudflare_d1_database", "cloudflare_workers_kv_namespace", "cloudflare_queue",
 ])
 def test_stateful_catalog_cloudflare(rtype):
@@ -261,7 +276,7 @@ def test_traffic_catalog_cloudflare(rtype):
 
 
 @pytest.mark.parametrize("rtype", ["google_dns_record_set", "azurerm_dns_cname_record", "cloudflare_record",
-                                   "cloudflare_dns_record"])
+                                   "cloudflare_dns_record", "oci_dns_rrset"])
 def test_dns_record_delete_is_high_downtime(rtype):
     f = only(analyze(plan(rc(f"{rtype}.x", rtype, ["delete"], {}, None))), "TF003")
     assert f.severity is Severity.HIGH

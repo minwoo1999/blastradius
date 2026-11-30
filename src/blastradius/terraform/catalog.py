@@ -141,6 +141,18 @@ STATEFUL: dict[str, tuple[str, str]] = {
     "helm_release": ("Helm release", "Uninstalling the release deletes every object it installed, including "
                                      "volumes the chart created as PersistentVolumeClaims."),
     "aws_lightsail_database": (_DB, ""),
+    # Oracle Cloud (OCI)
+    "oci_database_autonomous_database": ("Autonomous Database", ""),
+    "oci_database_db_system": ("DB system", "Every database on the DB system is deleted with it."),
+    "oci_mysql_mysql_db_system": ("MySQL DB system", ""),
+    "oci_psql_db_system": ("PostgreSQL DB system", ""),
+    "oci_nosql_table": ("NoSQL table", ""),
+    "oci_objectstorage_bucket": ("Object Storage bucket", "If the bucket is not empty, the apply fails instead."),
+    "oci_core_volume": ("Block volume", ""),
+    "oci_core_boot_volume": ("Boot volume", ""),
+    "oci_file_storage_file_system": ("File system", ""),
+    "oci_kms_vault": ("Vault", "Keys in the vault are scheduled for deletion with it."),
+    "oci_kms_key": ("KMS key", _KMS_NOTE),
     # Cloudflare
     "cloudflare_r2_bucket": ("R2 bucket", "Every object in the bucket is deleted."),
     "cloudflare_d1_database": ("D1 database", ""),
@@ -264,6 +276,19 @@ TRAFFIC: dict[str, str] = {
     "azurerm_virtual_network_gateway": "VPN gateway",
     "azurerm_dns_zone": "DNS zone",
     "azurerm_private_dns_zone": "Private DNS zone",
+    # Oracle Cloud (OCI)
+    "oci_core_instance": "Compute instance",
+    "oci_containerengine_cluster": "OKE cluster",
+    "oci_containerengine_node_pool": "OKE node pool",
+    "oci_load_balancer_load_balancer": "Load balancer",
+    "oci_network_load_balancer_network_load_balancer": "Network load balancer",
+    "oci_core_public_ip": "Public IP",
+    "oci_core_vcn": "VCN",
+    "oci_core_subnet": "Subnet",
+    "oci_core_nat_gateway": "NAT gateway",
+    "oci_core_internet_gateway": "Internet gateway",
+    "oci_core_drg": "Dynamic routing gateway",
+    "oci_dns_zone": "DNS zone",
     # Cloudflare
     "cloudflare_zone": "Zone",
     "cloudflare_load_balancer": "Load balancer",
@@ -294,6 +319,8 @@ DNS_RECORDS: frozenset[str] = frozenset({
     "google_dns_record_set",
     "cloudflare_record",
     "cloudflare_dns_record",
+    "oci_dns_rrset",
+    "oci_dns_record",
 })
 
 
