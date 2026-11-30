@@ -71,7 +71,9 @@ def test_tools_list():
     for t in tools:
         assert t["description"] and t["inputSchema"]["type"] == "object"
     by_name = {t["name"]: t["inputSchema"] for t in tools}
-    assert by_name["analyze_kubernetes"]["required"] == ["base", "head"]
+    assert by_name["analyze_kubernetes"]["required"] == []
+    assert {"kustomize", "helm", "values", "set", "release", "namespace", "base_ref"} <= set(
+        by_name["analyze_kubernetes"]["properties"])
     assert "base_live" in by_name["analyze_kubernetes"]["properties"]
     assert "fail_on" in by_name["analyze_terraform_plan"]["properties"]
 
@@ -137,6 +139,42 @@ def test_config_loaded_from_cwd_unless_no_config(tmp_path, monkeypatch):
     assert "TF010" not in {f["rule_id"] for f in with_cfg["structuredContent"]["findings"]}
     without = call("analyze_terraform_plan", {"paths": ["plan.json"], "no_config": True})
     assert "TF010" in {f["rule_id"] for f in without["structuredContent"]["findings"]}
+
+
+def test_kubernetes_render_arguments(monkeypatch):
+    from blastradius.kubernetes import render
+
+    seen = []
+
+    def fake_pair(opts):
+        seen.append(opts)
+        return [], [], ["rendered"]
+
+    monkeypatch.setattr(render, "render_pair", fake_pair)
+    result = call("analyze_kubernetes", {"helm": "fixtures/render/helm/v1", "values": ["fixtures/render/helm/v1/values.yaml"],
+                                         "set": ["a=b"], "release": "r", "namespace": "n", "base_ref": "main"})
+    assert "isError" not in result and result["structuredContent"]["notes"] == ["rendered"]
+    opts = seen[0]
+    assert (opts.helm, opts.values, opts.sets, opts.release, opts.namespace, opts.base_ref) == (
+        "fixtures/render/helm/v1", ["fixtures/render/helm/v1/values.yaml"], ["a=b"], "r", "n", "main")
+    call("analyze_kubernetes", {"kustomize": "fixtures/render/kustomize/v1"})
+    assert seen[1].kustomize == "fixtures/render/kustomize/v1" and seen[1].helm is None
+
+
+def test_kubernetes_render_argument_errors():
+    for arguments in ({}, {"base": "a"}, {"kustomize": "a", "base": "b"}, {"helm": "a", "base_live": True},
+                      {"base": "a", "head": "b", "set": ["k=v"]}, {"kustomize": "a", "set": "k=v"}):
+        reply = handle_message(rpc("tools/call", {"name": "analyze_kubernetes", "arguments": arguments}))
+        assert reply["error"]["code"] == -32602, arguments
+    # render-time problems are tool errors, not protocol errors
+    both = call("analyze_kubernetes", {"kustomize": "a", "helm": "b"})
+    assert both["isError"] is True and "cannot be combined" in both["content"][0]["text"]
+    values = call("analyze_kubernetes", {"kustomize": "a", "values": ["v.yaml"]})
+    assert values["isError"] is True and "only apply with --helm" in values["content"][0]["text"]
+    outside = call("analyze_kubernetes", {"helm": "../outside"})
+    assert outside["isError"] is True and "outside the server working directory" in outside["content"][0]["text"]
+    outside_values = call("analyze_kubernetes", {"helm": "fixtures", "values": ["../../x.yaml"]})
+    assert outside_values["isError"] is True
 
 
 def test_kubernetes():

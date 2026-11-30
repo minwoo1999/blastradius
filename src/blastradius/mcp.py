@@ -103,16 +103,27 @@ TOOLS: list[dict] = [
                                        "description": "Plan JSON files, or directories searched for plan JSON, relative to the server's working directory."}},
                             ["paths"])},
     {"name": "analyze_kubernetes",
-     "description": "Compare Kubernetes manifests before and after a change (helm template / kustomize build output or plain YAML) "
-                    "and report immutable-field failures, deleted data, downtime and security widening.",
-     "inputSchema": _schema({"base": {"type": "string", "description": "Manifests before the change: YAML file or directory."},
-                             "head": {"type": "string", "description": "Manifests after the change: YAML file or directory."},
+     "description": "Compare Kubernetes manifests before and after a change and report immutable-field failures, deleted data, "
+                    "downtime and security widening. Give base and head (helm template / kustomize build output or plain YAML), "
+                    "or give kustomize or helm and let blastradius render the working tree and the same path at base_ref.",
+     "inputSchema": _schema({"base": {"type": "string", "description": "Manifests before the change: YAML file or directory. Required unless kustomize or helm is given."},
+                             "head": {"type": "string", "description": "Manifests after the change: YAML file or directory. Required unless kustomize or helm is given."},
                              "base_live": {"type": "boolean",
                                            "description": "base is a live export (kubectl get -o yaml, argocd app manifests --source live): server defaults are not reported as changes."},
                              "field_manager": {"type": "string",
                                                "description": "With base_live: the server-side apply field manager that applies these manifests "
-                                                              "(argocd-controller, kustomize-controller ...). Auto-detected when omitted."}},
-                            ["base", "head"])},
+                                                              "(argocd-controller, kustomize-controller ...). Auto-detected when omitted."},
+                             "kustomize": {"type": "string",
+                                           "description": "Kustomize directory to render (kubectl kustomize). Head is the working tree, base is the same directory at base_ref. Replaces base/head."},
+                             "helm": {"type": "string",
+                                      "description": "Helm chart directory to render (helm template). Head is the working tree, base is the same chart at base_ref. Replaces base/head."},
+                             "values": {"type": "array", "items": {"type": "string"}, "description": "With helm: values files (helm -f), read from each side separately."},
+                             "set": {"type": "array", "items": {"type": "string"}, "description": "With helm: overrides as key=value (helm --set)."},
+                             "release": {"type": "string", "description": "With helm: release name (default: chart directory name)."},
+                             "namespace": {"type": "string", "description": "With helm: namespace (helm --namespace)."},
+                             "base_ref": {"type": "string",
+                                          "description": "With kustomize or helm: git ref to render the base from (default: origin/HEAD if it resolves, else main). A path missing there is an empty base."}},
+                            [])},
     {"name": "analyze_cloudformation",
      "description": "Review a CloudFormation or CDK change set (aws cloudformation describe-change-set --include-property-values JSON) "
                     "for replacements, data loss, downtime and security widening.",
@@ -192,10 +203,29 @@ def _command_args(tool: str, args: dict) -> tuple[str, argparse.Namespace]:
         return "pulumi", argparse.Namespace(preview=[_check_path(p) for p in _str_list(args, "paths")])
     if tool == "analyze_cloudformation":
         return "cloudformation", argparse.Namespace(changeset=_check_path(_str(args, "path") or ""))
-    base, head = _str(args, "base") or "", _str(args, "head") or ""
+    render = {"kustomize": _str(args, "kustomize", required=False), "helm": _str(args, "helm", required=False),
+              "values": _str_list(args, "values", required=False), "set_values": _str_list(args, "set", required=False),
+              "release": _str(args, "release", required=False), "namespace": _str(args, "namespace", required=False),
+              "base_ref": _str(args, "base_ref", required=False)}
+    base, head = _str(args, "base", required=False), _str(args, "head", required=False)
     live = _bool(args, "base_live")
-    return "kubernetes", argparse.Namespace(base=_check_path(base), head=_check_path(head), base_live=live,
-                                            field_manager=_str(args, "field_manager", required=False))
+    if render["kustomize"] or render["helm"]:
+        if base or head or live:
+            raise InvalidParams("kustomize/helm render both sides themselves; do not combine them with base, head or base_live")
+        for key in ("kustomize", "helm"):
+            if render[key]:
+                _check_path(render[key])
+        for v in render["values"]:
+            _check_path(v)
+    else:
+        if base is None or head is None:
+            raise InvalidParams("pass base and head, or kustomize or helm")
+        if any(render.values()):
+            raise InvalidParams("values, set, release, namespace and base_ref need kustomize or helm")
+        _check_path(base)
+        _check_path(head)
+    return "kubernetes", argparse.Namespace(base=base, head=head, base_live=live,
+                                            field_manager=_str(args, "field_manager", required=False), **render)
 
 
 def _one_line(text: object, limit: int = 300) -> str:
