@@ -138,6 +138,10 @@ claude mcp add blastradius -- blastradius mcp       # Claude Code
 
 Tools: `analyze_terraform_plan`, `analyze_kubernetes`, `analyze_cloudformation`, `analyze_pulumi`, `list_rules`. The server only reads files below its working directory. Details in [docs/mcp.md](docs/mcp.md); notes for agents working on this repository are in [AGENTS.md](AGENTS.md).
 
+### Codex: suggested fixes for risky changes
+
+[examples/codex-fix-infra-pr.yml](examples/codex-fix-infra-pr.yml) runs blastradius on a pull request and, only when it finds a high or critical risk, asks Codex for a fix and posts it as a comment. Codex runs read-only and never pushes. This repository uses Codex the same way for its own pull request review, release highlights and false-positive triage; see [docs/codex.md](docs/codex.md).
+
 ## GitHub Action
 
 ```yaml
@@ -292,6 +296,13 @@ Every finding has a stable id, a severity, the exact evidence that triggered it 
 | `PUL004` | downtime | Any other replace or delete, including types blastradius does not map (aws-native, random and other packages). Component resources, the stack and providers are skipped |
 | `PUL010`–`PUL014` | security / reliability | The `TF010`–`TF014` checks, run on the inputs of pulumi-aws, pulumi-gcp and pulumi-azure resources (their inputs follow the Terraform schema) |
 
+### Your own policies
+
+| Rule | Category | What it catches |
+|---|---|---|
+| `BR001` | data-loss / reliability | A resource matched by a `protect` entry in `.blastradius.yml` is deleted or replaced (or created/updated, if listed in `actions`). Critical by default |
+| `BR002` | security | A change matched by a `deny` entry. High by default |
+
 Rules only report what the change made worse. A permission or port that was already open on the base branch does not show up again on every PR.
 
 ## Configuration
@@ -308,6 +319,20 @@ ignore:
 severity:
   K8S012: low                     # re-rank a rule for your environment
 ```
+
+Name the resources that must never be lost, and the changes that need another team:
+
+```yaml
+protect:
+  - address: "module.prod.aws_db_instance.*"
+    reason: "Orders database; restore takes 4h"
+deny:
+  - type: "aws_iam_*"
+    actions: [create, update]
+    reason: "IAM changes go through the platform team"
+```
+
+`protect` (BR001) and `deny` (BR002) match by address and/or type glob and work for every source; see [docs/policy.md](docs/policy.md). Like `ignore`, the Action reads them from the base branch, never from the pull request under review.
 
 `--ignore RULE[:ADDRESS_GLOB]` does the same from the command line. In address patterns only `*` and `?` are wildcards; `[0]` and `["key"]` match literally, so `aws_db_instance.a[0]` and `module.m["a"].aws_db_instance.a` work as written. A malformed file (wrong types, invalid YAML) stops the run with exit code 2 instead of being half-applied.
 

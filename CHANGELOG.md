@@ -49,3 +49,8 @@
 
 - Container image `ghcr.io/minwoo1999/blastradius` (amd64, arm64, non-root) published on each release; CI builds it and smoke-tests the CLI exit code and the MCP handshake on every change.
 - kubernetes: `--kustomize DIR` / `--helm CHART_DIR` (with `--values`, `--set`, `--release`, `--namespace`, `--base-ref`) render head from the working tree and base from a git ref, without touching the index or `.git/worktrees`. Available in the CLI, the MCP `analyze_kubernetes` tool and the Action (`kustomize`, `helm-chart`, `helm-values`, `helm-set`, `base-ref` inputs); a path missing at the base ref is an empty base (all creates). The Kustomize and Helm examples are now one checkout and one step.
+
+## Unreleased
+
+- Policies in `.blastradius.yml`: `protect` (rule `BR001`, critical by default) and `deny` (rule `BR002`, high by default) match changes by address and/or type glob in Terraform, Kubernetes, CloudFormation and Pulumi reports. See [docs/policy.md](docs/policy.md). Unknown top-level keys in the config file are now rejected (exit 2) instead of being ignored, so a typo no longer silently disables a setting.
+- Codex automation for maintainers: pull request review against `AGENTS.md`, release highlights and false-positive issue triage (read-only Codex, skipped on forks and without `OPENAI_API_KEY`), plus `examples/codex-fix-infra-pr.yml` that asks Codex for a fix when blastradius finds a high or critical risk. See [docs/codex.md](docs/codex.md). A test checks every workflow pins actions to a commit SHA, never uses `pull_request_target` and sets explicit permissions.
