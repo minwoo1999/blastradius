@@ -218,7 +218,7 @@ Catch a risky manifest change before it leaves your machine. Add to `.pre-commit
 ```yaml
 repos:
   - repo: https://github.com/minwoo1999/blastradius
-    rev: v0.4.0
+    rev: v0.5.0
     hooks:
       - id: blastradius-k8s          # staged manifests vs HEAD
         args: [--fail-on, high]      # default; any blastradius option works (--ignore, --config, ...)
