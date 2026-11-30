@@ -153,6 +153,20 @@ STATEFUL: dict[str, tuple[str, str]] = {
     "oci_file_storage_file_system": ("File system", ""),
     "oci_kms_vault": ("Vault", "Keys in the vault are scheduled for deletion with it."),
     "oci_kms_key": ("KMS key", _KMS_NOTE),
+    # Alibaba Cloud
+    "alicloud_db_instance": ("ApsaraDB RDS instance", ""),
+    "alicloud_db_database": (_DB, ""),
+    "alicloud_polardb_cluster": ("PolarDB cluster", ""),
+    "alicloud_mongodb_instance": ("MongoDB instance", ""),
+    "alicloud_kvstore_instance": ("Redis/Memcache instance", ""),
+    "alicloud_ots_instance": ("Tablestore instance", ""),
+    "alicloud_oss_bucket": ("OSS bucket", "If force_destroy is false and the bucket is not empty, "
+                                          "the apply fails instead."),
+    "alicloud_disk": ("Disk", ""),
+    "alicloud_ecs_disk": ("Disk", ""),
+    "alicloud_nas_file_system": ("NAS file system", ""),
+    "alicloud_kms_key": ("KMS key", _KMS_NOTE),
+    "alicloud_log_project": ("Log project", "Stored logs are deleted."),
     # Cloudflare
     "cloudflare_r2_bucket": ("R2 bucket", "Every object in the bucket is deleted."),
     "cloudflare_d1_database": ("D1 database", ""),
@@ -289,6 +303,18 @@ TRAFFIC: dict[str, str] = {
     "oci_core_internet_gateway": "Internet gateway",
     "oci_core_drg": "Dynamic routing gateway",
     "oci_dns_zone": "DNS zone",
+    # Alibaba Cloud
+    "alicloud_instance": "ECS instance",
+    "alicloud_cs_managed_kubernetes": "ACK cluster",
+    "alicloud_cs_kubernetes_node_pool": "ACK node pool",
+    "alicloud_slb_load_balancer": "Load balancer",
+    "alicloud_alb_load_balancer": "Load balancer",
+    "alicloud_nlb_load_balancer": "Load balancer",
+    "alicloud_eip_address": "Elastic IP",
+    "alicloud_vpc": "VPC",
+    "alicloud_vswitch": "vSwitch",
+    "alicloud_nat_gateway": "NAT gateway",
+    "alicloud_alidns_domain": "DNS domain",
     # Cloudflare
     "cloudflare_zone": "Zone",
     "cloudflare_load_balancer": "Load balancer",
@@ -321,6 +347,8 @@ DNS_RECORDS: frozenset[str] = frozenset({
     "cloudflare_dns_record",
     "oci_dns_rrset",
     "oci_dns_record",
+    "alicloud_alidns_record",
+    "alicloud_dns_record",
 })
 
 

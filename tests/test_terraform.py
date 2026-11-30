@@ -257,6 +257,21 @@ def test_traffic_catalog_oci(rtype):
 
 
 @pytest.mark.parametrize("rtype", [
+    "alicloud_db_instance", "alicloud_oss_bucket", "alicloud_disk", "alicloud_polardb_cluster",
+])
+def test_stateful_catalog_alicloud(rtype):
+    f = only(analyze(plan(rc(f"{rtype}.x", rtype, ["delete"], {}, None))), "TF001")
+    assert f.severity is Severity.CRITICAL
+
+
+@pytest.mark.parametrize("rtype", ["alicloud_instance", "alicloud_slb_load_balancer", "alicloud_cs_managed_kubernetes"])
+def test_traffic_catalog_alicloud(rtype):
+    f = only(analyze(plan(rc(f"{rtype}.x", rtype, ["delete", "create"], {"zone": "a"}, {"zone": "b"},
+                             replace_paths=[["zone"]]))), "TF003")
+    assert f.severity is Severity.HIGH
+
+
+@pytest.mark.parametrize("rtype", [
     "cloudflare_r2_bucket", "cloudflare_d1_database", "cloudflare_workers_kv_namespace", "cloudflare_queue",
 ])
 def test_stateful_catalog_cloudflare(rtype):
@@ -276,7 +291,7 @@ def test_traffic_catalog_cloudflare(rtype):
 
 
 @pytest.mark.parametrize("rtype", ["google_dns_record_set", "azurerm_dns_cname_record", "cloudflare_record",
-                                   "cloudflare_dns_record", "oci_dns_rrset"])
+                                   "cloudflare_dns_record", "oci_dns_rrset", "alicloud_alidns_record"])
 def test_dns_record_delete_is_high_downtime(rtype):
     f = only(analyze(plan(rc(f"{rtype}.x", rtype, ["delete"], {}, None))), "TF003")
     assert f.severity is Severity.HIGH
