@@ -259,6 +259,35 @@ def test_job_template_immutable_cronjob_mutable():
     assert analyze([cron], [cbump]).findings == []
 
 
+def test_helm_hook_job_is_recreated_not_patched():
+    """ingress-nginx 4.15.0 -> 4.15.1: the admission Job is a pre-upgrade hook that Helm deletes and recreates."""
+    assert scenario("helm_hook_job").findings == []
+
+
+def _hook_job(annotations: dict | None, image: str) -> dict:
+    meta = {"name": "migrate", "namespace": "a"}
+    if annotations is not None:
+        meta["annotations"] = annotations
+    return {"apiVersion": "batch/v1", "kind": "Job", "metadata": meta,
+            "spec": {"template": {"spec": {"containers": [{"name": "m", "image": image}]}}}}
+
+
+@pytest.mark.parametrize("annotations, flagged", [
+    (None, True),                                                       # plain Job: patched, rejected
+    ({"helm.sh/hook": "test"}, False),                                  # Helm test hook: never upgraded
+    ({"helm.sh/hook": "pre-upgrade"}, False),                           # Helm default: before-hook-creation
+    ({"argocd.argoproj.io/hook": "PreSync"}, False),                    # Argo CD default: BeforeHookCreation
+    ({"argocd.argoproj.io/hook": "Sync",
+      "argocd.argoproj.io/hook-delete-policy": "HookSucceeded,BeforeHookCreation"}, False),
+    ({"argocd.argoproj.io/hook": "PreSync",
+      "argocd.argoproj.io/hook-delete-policy": "HookSucceeded"}, True),  # named hook kept, then patched
+    ({"argocd.argoproj.io/hook": "Skip"}, True),                        # not a hook at all
+])
+def test_job_template_change_on_hooks(annotations, flagged):
+    found = only(analyze([_hook_job(annotations, "m:1")], [_hook_job(annotations, "m:2")]), "K8S001")
+    assert bool(found) is flagged
+
+
 def test_role_binding_role_ref_and_storage_class_parameters():
     rb = {"apiVersion": "rbac.authorization.k8s.io/v1", "kind": "RoleBinding",
           "metadata": {"name": "b", "namespace": "a"},

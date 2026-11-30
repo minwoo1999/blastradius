@@ -79,6 +79,31 @@ def normalize(doc: dict) -> dict:
     return out
 
 
+HELM_HOOK = "helm.sh/hook"
+ARGOCD_HOOK = "argocd.argoproj.io/hook"
+ARGOCD_HOOK_DELETE = "argocd.argoproj.io/hook-delete-policy"
+
+
+def recreated_as_hook(doc: dict | None) -> bool:
+    """True when the object is a Helm or Argo CD hook that is created anew on every run, never updated in place.
+
+    Helm deletes a hook before creating it again unless told otherwise ("If no hook deletion policy annotation
+    is specified, the before-hook-creation behavior applies by default"), and never upgrades a hook as part of
+    the release. Argo CD does the same with BeforeHookCreation, its default when no deletion policy is set;
+    with another explicit policy a named hook is created once and left alone, so it is not counted here.
+    """
+    meta = doc.get("metadata") if isinstance(doc, dict) else None
+    annotations = meta.get("annotations") if isinstance(meta, dict) else None
+    if not isinstance(annotations, dict):
+        return False
+    if annotations.get(HELM_HOOK):
+        return True
+    if annotations.get(ARGOCD_HOOK) and str(annotations.get(ARGOCD_HOOK)).strip() != "Skip":
+        policy = annotations.get(ARGOCD_HOOK_DELETE)
+        return policy is None or "BeforeHookCreation" in str(policy)
+    return False
+
+
 def index(docs: list[dict]) -> dict[ObjectKey, dict]:
     """Normalized objects by identity. Duplicates: the last document wins."""
     out: dict[ObjectKey, dict] = {}
@@ -153,4 +178,4 @@ def pair_objects(base: dict[ObjectKey, dict], head: dict[ObjectKey, dict]) -> li
 
 
 __all__ = ["CLUSTER_SCOPED_KINDS", "DEFAULT_NAMESPACE", "ObjectKey", "ObjectPair", "index", "object_key",
-           "normalize", "pair_objects", "changed_paths", "api_group"]
+           "normalize", "pair_objects", "changed_paths", "api_group", "recreated_as_hook"]

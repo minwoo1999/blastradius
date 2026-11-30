@@ -8,6 +8,7 @@ from typing import Any
 
 from ...model import Finding, Severity
 from ..catalog import lookup
+from ..objects import recreated_as_hook
 from ..paths import ABSENT, describe, describe_all, describe_paths, diff, get, parse_quantity
 from .base import Context, finding
 
@@ -180,6 +181,8 @@ def check(ctx: Context) -> Iterator[Finding]:
     for c in CHECKS:
         for pair in ctx.updated(*c.kinds):
             assert pair.base is not None and pair.head is not None
+            if recreated_as_hook(pair.head):
+                continue  # deleted and created again by Helm / Argo CD, never patched
             evidence = c.find(pair.base, pair.head)
             if not evidence:
                 continue

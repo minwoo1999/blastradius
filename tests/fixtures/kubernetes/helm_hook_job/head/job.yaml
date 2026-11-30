@@ -1,0 +1,25 @@
+# Minimized from `helm template rel ingress-nginx --version 4.15.1 --namespace eval`
+# (kubernetes/ingress-nginx, Apache-2.0; see ../README.md).
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: rel-ingress-nginx-admission-create
+  namespace: eval
+  annotations:
+    helm.sh/hook: pre-install,pre-upgrade
+    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+spec:
+  ttlSecondsAfterFinished: 0
+  template:
+    metadata:
+      labels:
+        helm.sh/chart: ingress-nginx-4.15.1
+        app.kubernetes.io/version: 1.15.1
+    spec:
+      containers:
+      - name: create
+        image: registry.k8s.io/ingress-nginx/kube-webhook-certgen:v1.6.9@sha256:01038e7de14b78d702d2849c3aad72fd25903c4765af63cf16aa3398f5d5f2dd
+        args:
+        - create
+        - --secret-name=rel-ingress-nginx-admission
+      restartPolicy: OnFailure
