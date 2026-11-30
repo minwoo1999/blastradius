@@ -14,19 +14,12 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          path: head
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.event.pull_request.base.sha }}
-          path: base
+          fetch-depth: 0   # the base commit must be in the checkout
       - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
-      - name: Render both sides
-        run: |
-          helm template my-app base/charts/my-app -f base/charts/my-app/values.yaml > base.yaml
-          helm template my-app head/charts/my-app -f head/charts/my-app/values.yaml > head.yaml
+      # Head is the working tree, base is the same chart at the pull request base commit.
       - uses: minwoo1999/blastradius@main
         with:
           mode: kubernetes
-          base: base.yaml
-          head: head.yaml
+          helm-chart: charts/my-app
+          helm-values: charts/my-app/values.yaml charts/my-app/values-prod.yaml
           fail-on: high

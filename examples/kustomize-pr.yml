@@ -14,19 +14,11 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          path: head
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.event.pull_request.base.sha }}
-          path: base
+          fetch-depth: 0   # the base commit must be in the checkout
       # kubectl is preinstalled on ubuntu-latest and includes kustomize (`kubectl kustomize`).
-      - name: Render both sides
-        run: |
-          kubectl kustomize base/k8s/overlays/prod > base.yaml
-          kubectl kustomize head/k8s/overlays/prod > head.yaml
+      # Head is the working tree, base is the same directory at the pull request base commit.
       - uses: minwoo1999/blastradius@main
         with:
           mode: kubernetes
-          base: base.yaml
-          head: head.yaml
+          kustomize: k8s/overlays/prod
           fail-on: high
