@@ -29,6 +29,26 @@ inputs:
     description: "Kubernetes mode: rendered manifests after the change (file or directory)"
     required: false
     default: ""
+  kustomize:
+    description: "Kubernetes mode: a Kustomize directory to render. blastradius renders the working tree as head and the same directory at base-ref as base (kubectl kustomize, or kustomize build). Replaces base and head. The checkout needs the base commit: actions/checkout with fetch-depth: 0, or let the action fetch the pull request base sha itself."
+    required: false
+    default: ""
+  helm-chart:
+    description: "Kubernetes mode: a Helm chart directory to render with helm template (helm must be installed; see azure/setup-helm). Head is the working tree, base is the same chart at base-ref. Replaces base and head."
+    required: false
+    default: ""
+  helm-values:
+    description: "With helm-chart: values files (helm -f), separated by spaces or newlines. Each side reads its own version of the file; a file that does not exist at base-ref is skipped for the base."
+    required: false
+    default: ""
+  helm-set:
+    description: "With helm-chart: overrides as key=value (helm --set), separated by spaces or newlines, so a value cannot contain whitespace."
+    required: false
+    default: ""
+  base-ref:
+    description: "With kustomize or helm-chart: git ref or commit to render the base from. Default: the pull request base sha; outside pull requests, the CLI default (origin/HEAD if it resolves, else main). A missing sha is fetched with git fetch --depth=1. A path that does not exist at the base is treated as new."
+    required: false
+    default: ${{ github.event.pull_request.base.sha }}
   base-live:
     description: "Kubernetes mode: \"true\" when base is a live export (argocd app manifests --source live, kubectl get -o yaml) instead of rendered manifests. Server defaults are then not reported as changes. The action never connects to a cluster."
     required: false
@@ -122,6 +142,12 @@ runs:
         IN_PREVIEW: ${{ inputs.preview }}
         IN_HEAD: ${{ inputs.head }}
         IN_BASE_LIVE: ${{ inputs.base-live }}
+        IN_KUSTOMIZE: ${{ inputs.kustomize }}
+        IN_HELM_CHART: ${{ inputs.helm-chart }}
+        IN_HELM_VALUES: ${{ inputs.helm-values }}
+        IN_HELM_SET: ${{ inputs.helm-set }}
+        IN_BASE_REF: ${{ inputs.base-ref }}
+        BASE_BRANCH: ${{ github.base_ref }}
         IN_FIELD_MANAGER: ${{ inputs.field-manager }}
         IN_FAIL_ON: ${{ inputs.fail-on }}
         IN_EXPLAIN: ${{ inputs.explain }}
@@ -140,10 +166,46 @@ runs:
             [ "${#plans[@]}" -gt 0 ] || { echo "::error::input 'plan' is required in terraform mode"; exit 1; }
             args=(terraform "${plans[@]}") ;;
           kubernetes)
-            { [ -n "$IN_BASE" ] && [ -n "$IN_HEAD" ]; } || { echo "::error::inputs 'base' and 'head' are required in kubernetes mode"; exit 1; }
-            args=(kubernetes --base "$IN_BASE" --head "$IN_HEAD")
-            if [ "$IN_BASE_LIVE" = "true" ]; then args+=(--base-live); fi
-            if [ -n "$IN_FIELD_MANAGER" ]; then args+=(--field-manager "$IN_FIELD_MANAGER"); fi ;;
+            if [ -n "$IN_KUSTOMIZE" ] || [ -n "$IN_HELM_CHART" ]; then
+              if [ -n "$IN_KUSTOMIZE" ] && [ -n "$IN_HELM_CHART" ]; then
+                echo "::error::inputs 'kustomize' and 'helm-chart' cannot be combined; use one step per target"; exit 1
+              fi
+              if [ -n "$IN_BASE" ] || [ -n "$IN_HEAD" ] || [ "$IN_BASE_LIVE" = "true" ]; then
+                echo "::error::'kustomize' and 'helm-chart' render both sides themselves; do not combine them with 'base', 'head' or 'base-live'"; exit 1
+              fi
+              # The base commit must be in the checkout. A shallow checkout (the default) only has the head.
+              ref="$IN_BASE_REF"
+              if [ -z "$ref" ] && [ -n "$BASE_BRANCH" ]; then ref="origin/$BASE_BRANCH"; fi
+              if [ -n "$ref" ] && ! git rev-parse --verify --quiet "${ref}^{commit}" > /dev/null; then
+                case "$ref" in
+                  origin/*)
+                    git fetch --no-tags --depth=1 origin "+refs/heads/${ref#origin/}:refs/remotes/$ref" ;;
+                  *)
+                    git fetch --no-tags --depth=1 origin "$ref" ;;
+                esac
+              fi
+              if [ -n "$IN_KUSTOMIZE" ]; then
+                if [ -n "$IN_HELM_VALUES" ] || [ -n "$IN_HELM_SET" ]; then
+                  echo "::error::'helm-values' and 'helm-set' need 'helm-chart'"; exit 1
+                fi
+                args=(kubernetes --kustomize "$IN_KUSTOMIZE")
+              else
+                args=(kubernetes --helm "$IN_HELM_CHART")
+                read -r -d '' -a helm_values <<< "$IN_HELM_VALUES" || true
+                for v in "${helm_values[@]}"; do args+=(--values "$v"); done
+                read -r -d '' -a helm_set <<< "$IN_HELM_SET" || true
+                for v in "${helm_set[@]}"; do args+=(--set "$v"); done
+              fi
+              if [ -n "$ref" ]; then args+=(--base-ref "$ref"); fi
+            else
+              if [ -n "$IN_HELM_VALUES" ] || [ -n "$IN_HELM_SET" ]; then
+                echo "::error::'helm-values' and 'helm-set' need 'helm-chart'"; exit 1
+              fi
+              { [ -n "$IN_BASE" ] && [ -n "$IN_HEAD" ]; } || { echo "::error::kubernetes mode needs 'base' and 'head', or 'kustomize', or 'helm-chart'"; exit 1; }
+              args=(kubernetes --base "$IN_BASE" --head "$IN_HEAD")
+              if [ "$IN_BASE_LIVE" = "true" ]; then args+=(--base-live); fi
+              if [ -n "$IN_FIELD_MANAGER" ]; then args+=(--field-manager "$IN_FIELD_MANAGER"); fi
+            fi ;;
           cloudformation)
             [ -n "$IN_CHANGESET" ] || { echo "::error::input 'changeset' is required in cloudformation mode"; exit 1; }
             args=(cloudformation "$IN_CHANGESET") ;;
