@@ -141,6 +141,11 @@ STATEFUL: dict[str, tuple[str, str]] = {
     "helm_release": ("Helm release", "Uninstalling the release deletes every object it installed, including "
                                      "volumes the chart created as PersistentVolumeClaims."),
     "aws_lightsail_database": (_DB, ""),
+    # Cloudflare
+    "cloudflare_r2_bucket": ("R2 bucket", "Every object in the bucket is deleted."),
+    "cloudflare_d1_database": ("D1 database", ""),
+    "cloudflare_workers_kv_namespace": ("Workers KV namespace", "Every key in the namespace is deleted."),
+    "cloudflare_queue": ("Queue", "Messages not yet consumed are lost."),
     "aws_s3_object": ("S3 object", "Without bucket versioning the object content is gone; Terraform only "
                                    "re-uploads it if it is still in the configuration."),
 }
@@ -259,6 +264,17 @@ TRAFFIC: dict[str, str] = {
     "azurerm_virtual_network_gateway": "VPN gateway",
     "azurerm_dns_zone": "DNS zone",
     "azurerm_private_dns_zone": "Private DNS zone",
+    # Cloudflare
+    "cloudflare_zone": "Zone",
+    "cloudflare_load_balancer": "Load balancer",
+    "cloudflare_load_balancer_pool": "Load balancer pool",
+    "cloudflare_worker_route": "Worker route",
+    "cloudflare_workers_route": "Worker route",
+    "cloudflare_worker_script": "Worker",
+    "cloudflare_workers_script": "Worker",
+    "cloudflare_tunnel": "Tunnel",
+    "cloudflare_zero_trust_tunnel_cloudflared": "Tunnel",
+    "cloudflare_spectrum_application": "Spectrum application",
     # Kubernetes provider
     "kubernetes_deployment": "Deployment",
     "kubernetes_deployment_v1": "Deployment",

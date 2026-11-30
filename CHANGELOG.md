@@ -22,3 +22,7 @@
 - Config safety: the GitHub Action no longer reads `.blastradius.yml` from the pull request under review (a PR could silence its own findings). Config values are type-checked (`ignore` must be a list, severities must be names), invalid YAML names the file, and `[0]` / `["key"]` in ignore patterns match literally.
 - Markdown injection: backticks, links and HTML in resource addresses, policy Sids, titles, evidence and the AI summary are neutralized in PR comments.
 - `--explain`: findings are sent as delimited, untrusted data the model is told not to follow, and redirects to another host are refused so the API key stays with the configured endpoint.
+
+## Unreleased
+
+- Cloudflare in the Terraform catalogs: R2 buckets, D1 databases, Workers KV namespaces and queues are `TF001` data loss; zones, load balancers, Worker routes and scripts, tunnels and Spectrum apps are `TF003` downtime; `cloudflare_dns_record` (provider v5) joins `cloudflare_record` as a DNS record (#1).

@@ -241,7 +241,27 @@ def test_destroy_before_create_compute_replace_is_high():
     assert f.severity is Severity.HIGH and 'ami: "ami-1" → "ami-2" (forces replacement)' in f.evidence
 
 
-@pytest.mark.parametrize("rtype", ["google_dns_record_set", "azurerm_dns_cname_record", "cloudflare_record"])
+@pytest.mark.parametrize("rtype", [
+    "cloudflare_r2_bucket", "cloudflare_d1_database", "cloudflare_workers_kv_namespace", "cloudflare_queue",
+])
+def test_stateful_catalog_cloudflare(rtype):
+    f = only(analyze(plan(rc(f"{rtype}.x", rtype, ["delete", "create"], {"name": "a"}, {"name": "b"},
+                             replace_paths=[["name"]]))), "TF001")
+    assert f.severity is Severity.CRITICAL
+
+
+@pytest.mark.parametrize("rtype", [
+    "cloudflare_zone", "cloudflare_load_balancer", "cloudflare_worker_route", "cloudflare_workers_route",
+    "cloudflare_zero_trust_tunnel_cloudflared",
+])
+def test_traffic_catalog_cloudflare(rtype):
+    f = only(analyze(plan(rc(f"{rtype}.x", rtype, ["delete", "create"], {"name": "a"}, {"name": "b"},
+                             replace_paths=[["name"]]))), "TF003")
+    assert f.severity is Severity.HIGH
+
+
+@pytest.mark.parametrize("rtype", ["google_dns_record_set", "azurerm_dns_cname_record", "cloudflare_record",
+                                   "cloudflare_dns_record"])
 def test_dns_record_delete_is_high_downtime(rtype):
     f = only(analyze(plan(rc(f"{rtype}.x", rtype, ["delete"], {}, None))), "TF003")
     assert f.severity is Severity.HIGH
