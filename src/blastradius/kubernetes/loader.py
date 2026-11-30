@@ -39,6 +39,11 @@ def load_manifests(path: str) -> list[dict]:
     return docs
 
 
+def parse_manifests(text: str, name: str) -> list[dict]:
+    """Return every Kubernetes object in a YAML stream, such as ``kubectl kustomize`` or ``helm template`` output."""
+    return list(_objects(_parse(text, name, json_only=False)))
+
+
 def _manifest_files(root: Path) -> list[Path]:
     found = []
     for p in root.rglob("*"):

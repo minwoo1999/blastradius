@@ -3,6 +3,8 @@
     blastradius terraform plan.json
     blastradius terraform stacks/            # every plan JSON under a directory
     blastradius kubernetes --base rendered/main --head rendered/pr
+    blastradius kubernetes --kustomize k8s/overlays/prod      # renders head and base (git) itself
+    blastradius kubernetes --helm charts/app --values prod.yaml
     blastradius pulumi preview.json          # pulumi preview --json > preview.json
     blastradius mcp                          # MCP server on stdio for coding agents (see mcp.py)
 
@@ -166,32 +168,67 @@ def _merge(source: str, parts: list[tuple[str, Report]]) -> Report:
 
 
 def _add_kubernetes(p: argparse.ArgumentParser) -> None:
-    p.add_argument("--base", required=True, help="manifests before the change: YAML file, directory, or - for stdin")
-    p.add_argument("--head", required=True, help="manifests after the change: YAML file or directory")
-    p.add_argument("--base-live", action="store_true",
-                   help="--base is a live export (argocd app manifests --source live, kubectl get -o yaml), "
-                        "not rendered manifests: server defaults are not reported as changes")
-    p.add_argument("--field-manager", metavar="NAME",
-                   help="with --base-live: the server-side apply field manager that applies these manifests "
-                        "(argocd-controller, kustomize-controller, kubectl ...). Fields it owned in "
-                        "metadata.managedFields that the manifests drop are predicted as removed. Default: "
-                        "last-applied annotation if present, else the one known GitOps Apply manager")
+    pre = p.add_argument_group("pre-rendered manifests")
+    pre.add_argument("--base", help="manifests before the change: YAML file, directory, or - for stdin")
+    pre.add_argument("--head", help="manifests after the change: YAML file or directory")
+    pre.add_argument("--base-live", action="store_true",
+                     help="--base is a live export (argocd app manifests --source live, kubectl get -o yaml), "
+                          "not rendered manifests: server defaults are not reported as changes")
+    pre.add_argument("--field-manager", metavar="NAME",
+                     help="with --base-live: the server-side apply field manager that applies these manifests "
+                          "(argocd-controller, kustomize-controller, kubectl ...). Fields it owned in "
+                          "metadata.managedFields that the manifests drop are predicted as removed. Default: "
+                          "last-applied annotation if present, else the one known GitOps Apply manager")
+    render = p.add_argument_group(
+        "render for me (instead of --base/--head)",
+        "Head is the working tree; base is the same path at --base-ref. Needs a git repository and "
+        "kubectl (or kustomize) / helm on PATH. Values files are read from each side separately.")
+    which = render.add_mutually_exclusive_group()
+    which.add_argument("--kustomize", metavar="DIR", help="render this Kustomize directory (kubectl kustomize DIR)")
+    which.add_argument("--helm", metavar="CHART_DIR", help="render this chart (helm template)")
+    render.add_argument("--values", action="append", default=[], metavar="FILE",
+                        help="with --helm: values file, like helm -f (repeatable)")
+    render.add_argument("--set", dest="set_values", action="append", default=[], metavar="KEY=VALUE",
+                        help="with --helm: value override, like helm --set (repeatable)")
+    render.add_argument("--release", metavar="NAME", help="with --helm: release name (default: chart directory name)")
+    render.add_argument("--namespace", metavar="NS", help="with --helm: namespace, like helm --namespace")
+    render.add_argument("--base-ref", metavar="REF",
+                        help="git ref to render the base from (default: origin/HEAD if it resolves, else main). "
+                             "A path that does not exist there is an empty base")
 
 
 def _analyze_kubernetes(args: argparse.Namespace) -> Report:
     from .kubernetes import analyze, load_manifests
+    from .kubernetes.render import RenderOptions, render_pair, validate
 
     if args.field_manager is not None and not args.base_live:
         raise ValueError("--field-manager needs --base-live")
-    base, head = load_manifests(args.base), load_manifests(args.head)
+    opts = RenderOptions(kustomize=args.kustomize, helm=args.helm, values=args.values, sets=args.set_values,
+                         release=args.release, namespace=args.namespace, base_ref=args.base_ref)
+    rendering = bool(args.kustomize or args.helm)
     notes: list[str] = []
+    if rendering:
+        if args.base or args.head or args.base_live:
+            raise ValueError("--kustomize/--helm render both sides themselves; do not combine them with "
+                             "--base, --head or --base-live")
+        validate(opts)
+        base, head, notes = render_pair(opts)
+        shown = args.helm or args.kustomize
+    else:
+        if args.values or args.set_values or args.release or args.namespace or args.base_ref:
+            raise ValueError("--values, --set, --release, --namespace and --base-ref need --kustomize or --helm")
+        if not (args.base and args.head):
+            raise ValueError("pass --base and --head (pre-rendered manifests), or --kustomize DIR / --helm CHART_DIR")
+        base, head = load_manifests(args.base), load_manifests(args.head)
+        shown = args.head
     if args.base_live:
         from .kubernetes.live import predict
 
-        base, head, notes = predict(base, head, args.field_manager)
+        base, head, live_notes = predict(base, head, args.field_manager)
+        notes += live_notes
     report = analyze(base, head)
     report.notes += notes
-    report.inputs = {"": display_path(args.head)}
+    report.inputs = {"": display_path(shown)}
     return report
 
 
