@@ -65,6 +65,9 @@ class Report:
     changes: list[ResourceChange] = field(default_factory=list)
     findings: list[Finding] = field(default_factory=list)
     explanation: str = ""  # optional LLM summary of the findings; never used for gating
+    # Limits of this analysis the reader should know about (inputs that could not be compared,
+    # assumptions made). Not findings: they never affect --fail-on.
+    notes: list[str] = field(default_factory=list)
     # Input files behind the report, keyed by stack label. A single input uses the label "".
     # With several inputs, every change and finding carries its stack label and its address
     # is prefixed with "<label>: " so reports stay unambiguous.
@@ -107,6 +110,8 @@ class Report:
         d = asdict(self)
         multi = bool(self.stacks)
         del d["inputs"]
+        if not d["notes"]:
+            del d["notes"]
         for item in d["changes"] + d["findings"]:
             if not multi:
                 del item["stack"]

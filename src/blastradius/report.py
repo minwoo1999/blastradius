@@ -103,6 +103,10 @@ def render_markdown(report: Report, ctx: RenderContext | None = None) -> str:
         lines += _explanation(report.explanation)
         lines.append("")
 
+    if report.notes:
+        lines += [f"> ℹ️ {_md_escape(n)}" for n in report.notes]
+        lines.append("")
+
     findings = report.sorted_findings()
     if findings:
         lines += ["| | Rule | Resource | What happens |", "|---|---|---|---|"]
@@ -151,6 +155,8 @@ def render_text(report: Report, ctx: RenderContext | None = None) -> str:
             out.append(f"           - {e}")
         if f.remediation:
             out.append(f"           fix: {f.remediation}")
+    for n in report.notes:
+        out.append(f"note: {n}")
     if report.explanation:
         out += ["", report.explanation.strip()]
     return "\n".join(out) + "\n"

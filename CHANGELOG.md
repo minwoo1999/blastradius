@@ -31,3 +31,7 @@
 - pre-commit hooks `blastradius-k8s` (staged manifests against `HEAD`, including deleted files) and `blastradius-terraform` (staged plan JSON), via a new `blastradius-pre-commit` entry point (#4).
 - GitLab CI example (`examples/gitlab/`): Terraform plan job plus a blastradius job that keeps one sticky merge request note up to date through a standard-library script, tested against a fake notes API (#5).
 - Atlantis example (`examples/atlantis/`): server-side workflow that runs blastradius after `plan` and an image with blastradius installed (#5).
+
+## Unreleased
+
+- Reports carry `notes`: limits of the analysis the reader should know (for example values that could not be compared). Shown in text and markdown, `notes` in JSON; never part of `--fail-on`.

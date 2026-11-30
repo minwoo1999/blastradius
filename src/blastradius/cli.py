@@ -156,6 +156,7 @@ def _merge(source: str, parts: list[tuple[str, Report]]) -> Report:
             item.stack = label
         merged.changes += part.changes
         merged.findings += part.findings
+        merged.notes += [f"{label}: {n}" for n in part.notes]
         merged.inputs[label] = path
     return merged
 
