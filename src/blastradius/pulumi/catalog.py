@@ -3,11 +3,11 @@
 The mapping is an explicit table, never a guess from the token's spelling. Two kinds of entries:
 
 ``BRIDGED``
-    Providers built from a Terraform provider (pulumi-aws, pulumi-gcp, pulumi-azure). Their inputs are
-    the Terraform attributes in camelCase, so the Terraform attribute, network and IAM checks run on
-    them after the names are converted back (see ``translate.py``). Generated from each provider's
-    ``bridge-metadata.json`` (``auto-aliasing.resources.<tf type>.current``), limited to the types the
-    Terraform rules mention.
+    Providers built from a Terraform provider (pulumi-aws, pulumi-gcp, pulumi-azure, pulumi-cloudflare,
+    pulumi-oci, pulumi-alicloud). Their inputs are the Terraform attributes in camelCase, so the
+    Terraform attribute, network and IAM checks run on them after the names are converted back (see
+    ``translate.py``). Generated from each provider's ``bridge-metadata.json``
+    (``auto-aliasing.resources.<tf type>.current``), limited to the types the Terraform rules mention.
 
 ``NATIVE``
     Providers with their own schema (azure-native, kubernetes). Only the catalogs are used for them
@@ -264,6 +264,71 @@ BRIDGED: dict[str, str] = {
     "azure:storage/account:Account": "azurerm_storage_account",
     "azure:storage/container:Container": "azurerm_storage_container",
     "azure:storage/share:Share": "azurerm_storage_share",
+    # ---- Alibaba Cloud (pulumi-alicloud) ----
+    "alicloud:alb/loadBalancer:LoadBalancer": "alicloud_alb_load_balancer",
+    "alicloud:cs/managedKubernetes:ManagedKubernetes": "alicloud_cs_managed_kubernetes",
+    "alicloud:cs/nodePool:NodePool": "alicloud_cs_kubernetes_node_pool",
+    "alicloud:dns/alidnsDomain:AlidnsDomain": "alicloud_alidns_domain",
+    "alicloud:dns/alidnsRecord:AlidnsRecord": "alicloud_alidns_record",
+    "alicloud:dns/record:Record": "alicloud_dns_record",
+    "alicloud:ecs/disk:Disk": "alicloud_disk",
+    "alicloud:ecs/ecsDisk:EcsDisk": "alicloud_ecs_disk",
+    "alicloud:ecs/eipAddress:EipAddress": "alicloud_eip_address",
+    "alicloud:ecs/instance:Instance": "alicloud_instance",
+    "alicloud:kms/key:Key": "alicloud_kms_key",
+    "alicloud:kvstore/instance:Instance": "alicloud_kvstore_instance",
+    "alicloud:log/project:Project": "alicloud_log_project",
+    "alicloud:mongodb/instance:Instance": "alicloud_mongodb_instance",
+    "alicloud:nas/fileSystem:FileSystem": "alicloud_nas_file_system",
+    "alicloud:nlb/loadBalancer:LoadBalancer": "alicloud_nlb_load_balancer",
+    "alicloud:oss/bucket:Bucket": "alicloud_oss_bucket",
+    "alicloud:ots/instance:Instance": "alicloud_ots_instance",
+    "alicloud:polardb/cluster:Cluster": "alicloud_polardb_cluster",
+    "alicloud:rds/database:Database": "alicloud_db_database",
+    "alicloud:rds/instance:Instance": "alicloud_db_instance",
+    "alicloud:slb/applicationLoadBalancer:ApplicationLoadBalancer": "alicloud_slb_load_balancer",
+    "alicloud:vpc/natGateway:NatGateway": "alicloud_nat_gateway",
+    "alicloud:vpc/network:Network": "alicloud_vpc",
+    "alicloud:vpc/switch:Switch": "alicloud_vswitch",
+    # ---- Cloudflare (pulumi-cloudflare, provider v5 names) ----
+    "cloudflare:index/d1Database:D1Database": "cloudflare_d1_database",
+    "cloudflare:index/dnsRecord:DnsRecord": "cloudflare_dns_record",
+    "cloudflare:index/loadBalancer:LoadBalancer": "cloudflare_load_balancer",
+    "cloudflare:index/loadBalancerPool:LoadBalancerPool": "cloudflare_load_balancer_pool",
+    "cloudflare:index/queue:Queue": "cloudflare_queue",
+    "cloudflare:index/r2Bucket:R2Bucket": "cloudflare_r2_bucket",
+    "cloudflare:index/spectrumApplication:SpectrumApplication": "cloudflare_spectrum_application",
+    "cloudflare:index/workersKvNamespace:WorkersKvNamespace": "cloudflare_workers_kv_namespace",
+    "cloudflare:index/workersRoute:WorkersRoute": "cloudflare_workers_route",
+    "cloudflare:index/workersScript:WorkersScript": "cloudflare_workers_script",
+    "cloudflare:index/zeroTrustTunnelCloudflared:ZeroTrustTunnelCloudflared": "cloudflare_zero_trust_tunnel_cloudflared",
+    "cloudflare:index/zone:Zone": "cloudflare_zone",
+    # ---- Oracle Cloud (pulumi-oci) ----
+    "oci:ContainerEngine/cluster:Cluster": "oci_containerengine_cluster",
+    "oci:ContainerEngine/nodePool:NodePool": "oci_containerengine_node_pool",
+    "oci:Core/bootVolume:BootVolume": "oci_core_boot_volume",
+    "oci:Core/drg:Drg": "oci_core_drg",
+    "oci:Core/instance:Instance": "oci_core_instance",
+    "oci:Core/internetGateway:InternetGateway": "oci_core_internet_gateway",
+    "oci:Core/natGateway:NatGateway": "oci_core_nat_gateway",
+    "oci:Core/publicIp:PublicIp": "oci_core_public_ip",
+    "oci:Core/subnet:Subnet": "oci_core_subnet",
+    "oci:Core/vcn:Vcn": "oci_core_vcn",
+    "oci:Core/volume:Volume": "oci_core_volume",
+    "oci:Database/autonomousDatabase:AutonomousDatabase": "oci_database_autonomous_database",
+    "oci:Database/dbSystem:DbSystem": "oci_database_db_system",
+    "oci:Dns/record:Record": "oci_dns_record",
+    "oci:Dns/rrset:Rrset": "oci_dns_rrset",
+    "oci:Dns/zone:Zone": "oci_dns_zone",
+    "oci:FileStorage/fileSystem:FileSystem": "oci_file_storage_file_system",
+    "oci:Kms/key:Key": "oci_kms_key",
+    "oci:Kms/vault:Vault": "oci_kms_vault",
+    "oci:LoadBalancer/loadBalancer:LoadBalancer": "oci_load_balancer_load_balancer",
+    "oci:Mysql/mysqlDbSystem:MysqlDbSystem": "oci_mysql_mysql_db_system",
+    "oci:NetworkLoadBalancer/networkLoadBalancer:NetworkLoadBalancer": "oci_network_load_balancer_network_load_balancer",
+    "oci:Nosql/table:Table": "oci_nosql_table",
+    "oci:ObjectStorage/bucket:Bucket": "oci_objectstorage_bucket",
+    "oci:Psql/dbSystem:DbSystem": "oci_psql_db_system",
 }
 
 NATIVE: dict[str, str] = {

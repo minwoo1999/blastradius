@@ -320,7 +320,32 @@ def test_native_and_kubernetes_types_use_catalogs_only():
     assert lb.rule_id == "PUL003" and lb.evidence[0] == "sku changed (forces replacement)"
 
 
+@pytest.mark.parametrize("token,rule,severity", [
+    ("cloudflare:index/r2Bucket:R2Bucket", "PUL001", Severity.CRITICAL),
+    ("oci:Database/autonomousDatabase:AutonomousDatabase", "PUL001", Severity.CRITICAL),
+    ("alicloud:oss/bucket:Bucket", "PUL001", Severity.CRITICAL),
+    ("cloudflare:index/dnsRecord:DnsRecord", "PUL003", Severity.HIGH),
+    ("oci:Dns/rrset:Rrset", "PUL003", Severity.HIGH),
+    ("alicloud:dns/alidnsRecord:AlidnsRecord", "PUL003", Severity.HIGH),
+])
+def test_cloudflare_oci_alicloud_deletes(token, rule, severity):
+    f = only(analyze(preview(step("delete", token, "r", {"name": "x"}))), rule)
+    assert f.severity is severity
+
+
+@pytest.mark.parametrize("token", [
+    "cloudflare:index/zone:Zone", "oci:Core/instance:Instance", "alicloud:cs/managedKubernetes:ManagedKubernetes",
+])
+def test_cloudflare_oci_alicloud_replacements_are_downtime(token):
+    f = only(analyze(preview(step("replace", token, "r", {"name": "a"}, {"name": "b"}, replaceReasons=["name"]))),
+             "PUL003")
+    assert f.severity >= Severity.MEDIUM
+
+
 def test_catalog_tables_point_at_known_terraform_types():
+    for token, tf_type in BRIDGED.items():
+        if token.split(":", 1)[0] in ("cloudflare", "oci", "alicloud"):
+            assert tf_type in STATEFUL or tf_type in TRAFFIC or is_dns_record(tf_type), token
     for token, tf_type in NATIVE.items():
         assert tf_type in STATEFUL or tf_type in TRAFFIC or is_dns_record(tf_type), token
     assert BRIDGED["aws:rds/instance:Instance"] == "aws_db_instance"
