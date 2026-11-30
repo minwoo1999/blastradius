@@ -1,3 +1,3 @@
 """blastradius: find what an infrastructure change can break before you merge it."""
 
-__version__ = "0.3.0"
+__version__ = "0.4.0"

@@ -5,6 +5,6 @@ USER root
 RUN if command -v apk >/dev/null; then apk add --no-cache python3 py3-pip git; \
     else apt-get update && apt-get install -y --no-install-recommends python3 python3-pip git; fi \
  && pip3 install --no-cache-dir --break-system-packages \
-      "iac-blastradius @ git+https://github.com/minwoo1999/blastradius@v0.3.0" \
+      "iac-blastradius @ git+https://github.com/minwoo1999/blastradius@v0.4.0" \
  && blastradius --version
 USER atlantis

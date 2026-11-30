@@ -33,7 +33,7 @@ blastradius:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
       changes: ["**/*.tf", "**/*.tfvars"]
   script:
-    - pip install --quiet "iac-blastradius @ git+https://github.com/minwoo1999/blastradius@v0.3.0"
+    - pip install --quiet "iac-blastradius @ git+https://github.com/minwoo1999/blastradius@v0.4.0"
     # Write the report first and fail the job afterwards, so the note is posted either way.
     - blastradius terraform plan.json --format markdown --output report.md --fail-on high || status=$?
     - python ci/post_mr_note.py report.md   # copy examples/gitlab/post_mr_note.py to ci/
