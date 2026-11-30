@@ -1,0 +1,42 @@
+name: blastradius (Argo CD, against live state)
+
+# Compares the pull request's rendered manifests with what Argo CD is running now, not with
+# the base branch, so drift (manual kubectl edits, a sync that never finished) is part of the
+# review. The workflow logs in to Argo CD with a read-only account token; blastradius itself
+# only reads the exported file and never talks to the cluster.
+
+on:
+  pull_request:
+    paths: ["k8s/**"]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  blastradius:
+    runs-on: ubuntu-latest
+    env:
+      APP: shop-prod
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install argocd CLI
+        run: |
+          curl -sSfL -o /usr/local/bin/argocd \
+            https://github.com/argoproj/argo-cd/releases/latest/download/argocd-linux-amd64
+          chmod +x /usr/local/bin/argocd
+      # ARGOCD_AUTH_TOKEN: token of a local account whose RBAC role only allows `applications, get`.
+      - name: Export live manifests
+        env:
+          ARGOCD_SERVER: ${{ vars.ARGOCD_SERVER }}
+          ARGOCD_AUTH_TOKEN: ${{ secrets.ARGOCD_AUTH_TOKEN }}
+        run: argocd app manifests "$APP" --source live --grpc-web > live.yaml
+      - name: Render the pull request
+        run: kubectl kustomize k8s/overlays/prod > head.yaml
+      - uses: minwoo1999/blastradius@main
+        with:
+          mode: kubernetes
+          base: live.yaml
+          base-live: "true"
+          head: head.yaml
+          fail-on: high

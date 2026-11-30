@@ -29,6 +29,10 @@ inputs:
     description: "Kubernetes mode: rendered manifests after the change (file or directory)"
     required: false
     default: ""
+  base-live:
+    description: "Kubernetes mode: \"true\" when base is a live export (argocd app manifests --source live, kubectl get -o yaml) instead of rendered manifests. Server defaults are then not reported as changes. The action never connects to a cluster."
+    required: false
+    default: "false"
   fail-on:
     description: "Fail the step when a finding is at or above this severity (info, low, medium, high, critical). Use none to disable gating."
     required: false
@@ -113,6 +117,7 @@ runs:
         IN_CHANGESET: ${{ inputs.changeset }}
         IN_PREVIEW: ${{ inputs.preview }}
         IN_HEAD: ${{ inputs.head }}
+        IN_BASE_LIVE: ${{ inputs.base-live }}
         IN_FAIL_ON: ${{ inputs.fail-on }}
         IN_EXPLAIN: ${{ inputs.explain }}
         IN_MODEL: ${{ inputs.model }}
@@ -131,7 +136,8 @@ runs:
             args=(terraform "${plans[@]}") ;;
           kubernetes)
             { [ -n "$IN_BASE" ] && [ -n "$IN_HEAD" ]; } || { echo "::error::inputs 'base' and 'head' are required in kubernetes mode"; exit 1; }
-            args=(kubernetes --base "$IN_BASE" --head "$IN_HEAD") ;;
+            args=(kubernetes --base "$IN_BASE" --head "$IN_HEAD")
+            if [ "$IN_BASE_LIVE" = "true" ]; then args+=(--base-live); fi ;;
           cloudformation)
             [ -n "$IN_CHANGESET" ] || { echo "::error::input 'changeset' is required in cloudformation mode"; exit 1; }
             args=(cloudformation "$IN_CHANGESET") ;;

@@ -114,6 +114,15 @@ blastradius pulumi preview.json --fail-on high
 
 `--show-replacement-steps` lets blastradius see whether a replacement deletes the old resource first (`deleteBeforeReplace`); without it Pulumi's default order is assumed. Several stacks: pass several files or a directory. The engine event stream (`PULUMI_ENABLE_STREAMING_JSON_PREVIEW=1`) is read as well. Details: [docs/pulumi.md](docs/pulumi.md).
 
+### Argo CD / Flux: compare with what is running
+
+```bash
+argocd app manifests shop-prod --source live > live.yaml
+blastradius kubernetes --base-live --base live.yaml --head head.yaml
+```
+
+With `--base-live` the base is a live export instead of rendered manifests, so drift is part of the review and server defaults (`clusterIP`, `volumeName`, `protocol: TCP` ...) are not reported as changes. blastradius only reads the file; it never connects to the cluster. Action input `base-live: "true"`, example [examples/argocd-live-pr.yml](examples/argocd-live-pr.yml), details [docs/gitops.md](docs/gitops.md).
+
 ## GitHub Action
 
 ```yaml
@@ -318,7 +327,8 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for how to add a rule. False positives ar
 
 ## Roadmap
 
-- Argo CD / Flux live-state diff instead of base-branch rendering (#3)
+- Server-side apply field ownership for `--base-live`
+- More provider catalogs on request
 
 ## License
 
