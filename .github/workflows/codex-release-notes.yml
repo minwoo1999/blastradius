@@ -1,0 +1,127 @@
+name: Codex release notes
+
+# When a release is published, Codex reads the commits since the previous tag plus the CHANGELOG
+# section and appends a short "Highlights" section to the release body, once.
+# Run it by hand for an existing release with: gh workflow run codex-release-notes.yml -f tag=v0.6.0
+# See docs/codex.md.
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to write highlights for (for example v0.6.0)
+        required: true
+        type: string
+
+permissions: {}
+
+concurrency:
+  group: codex-release-notes-${{ github.event.release.tag_name || inputs.tag }}
+  cancel-in-progress: false
+
+jobs:
+  draft:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    outputs:
+      message: ${{ steps.codex.outputs.final-message }}
+    steps:
+      - name: Check for OPENAI_API_KEY
+        id: gate
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+        run: |
+          if [ -n "$OPENAI_API_KEY" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::OPENAI_API_KEY is not set; skipping the Codex release notes."
+          fi
+
+      # The workflow's own ref carries the trusted prompt; the tag is read through refs/tags/.
+      - name: Check out the repository with its tags
+        if: steps.gate.outputs.enabled == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+          persist-credentials: false
+
+      - name: Collect commits and the CHANGELOG section
+        id: prepare
+        if: steps.gate.outputs.enabled == 'true'
+        env:
+          TAG: ${{ github.event.release.tag_name || inputs.tag }}
+        run: |
+          set -euo pipefail
+          case "$TAG" in
+            ""|*[!A-Za-z0-9._-]*) echo "::error::unexpected tag name"; exit 1 ;;
+          esac
+          git rev-parse --verify --quiet "refs/tags/$TAG^{commit}" > /dev/null \
+            || { echo "::error::tag $TAG does not exist"; exit 1; }
+          if [ ! -f .github/codex/prompts/release-notes.md ]; then
+            echo "::notice::the release-notes prompt is missing on this ref; skipping."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          prev="$(git describe --tags --abbrev=0 "refs/tags/$TAG^" 2>/dev/null || true)"
+          mkdir -p .codex-run
+          printf 'tag: %s\nprevious tag: %s\n' "$TAG" "${prev:-none}" > .codex-run/refs.txt
+          range="refs/tags/$TAG"
+          if [ -n "$prev" ]; then range="refs/tags/$prev..refs/tags/$TAG"; fi
+          git log --no-merges --format='%h %s' "$range" | head -150 > .codex-run/commits.txt
+          version="${TAG#v}"
+          escaped="${version//./\\.}"
+          git show "refs/tags/$TAG:CHANGELOG.md" 2>/dev/null \
+            | awk -v v="$escaped" '/^## /{f = ($0 ~ "^## \\[?" v "\\]?( |$)")} f' \
+            | head -c 8000 > .codex-run/changelog.md || true
+          [ -s .codex-run/changelog.md ] || echo "(no CHANGELOG section for this version)" > .codex-run/changelog.md
+          cp .github/codex/prompts/release-notes.md .codex-run/prompt.md
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+
+      - name: Run Codex
+        id: codex
+        if: steps.gate.outputs.enabled == 'true' && steps.prepare.outputs.ready == 'true'
+        uses: openai/codex-action@306c6a196a99dcc6582530c396a19d2672d5e9ec # v1.14
+        with:
+          openai-api-key: ${{ secrets.OPENAI_API_KEY }}
+          prompt-file: .codex-run/prompt.md
+          permission-profile: ":read-only"
+          safety-strategy: drop-sudo
+          model: ${{ vars.CODEX_MODEL }}
+
+  publish:
+    needs: draft
+    if: needs.draft.outputs.message != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write   # gh release edit
+    steps:
+      - name: Append the Highlights section
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.event.release.tag_name || inputs.tag }}
+          CODEX_MESSAGE: ${{ needs.draft.outputs.message }}
+        run: |
+          set -euo pipefail
+          marker='<!-- codex-highlights -->'
+          body="$(gh release view "$TAG" --json body --jq .body)"
+          if printf '%s' "$body" | grep -qF "$marker"; then
+            echo "The release already has a Highlights section; leaving it alone."
+            exit 0
+          fi
+          # Model output derived from commit subjects: cap it, drop HTML comments and defuse @mentions.
+          text="$(printf '%s' "${CODEX_MESSAGE:0:2500}" | sed -e 's/<!--//g' -e 's/-->//g' -e 's/@\([A-Za-z0-9_-]\)/@\xe2\x80\x8b\1/g')"
+          notes="$(mktemp)"
+          {
+            printf '%s\n\n' "$body"
+            printf '## Highlights\n\n%s\n\n%s\n' "$marker" "$text"
+          } > "$notes"
+          gh release edit "$TAG" --notes-file "$notes"
+          echo "Added Highlights to $TAG"
