@@ -4,6 +4,7 @@
     blastradius terraform stacks/            # every plan JSON under a directory
     blastradius kubernetes --base rendered/main --head rendered/pr
     blastradius pulumi preview.json          # pulumi preview --json > preview.json
+    blastradius mcp                          # MCP server on stdio for coding agents (see mcp.py)
 
 Subcommands live in COMMANDS. To add one, write ``add_arguments(parser)`` and
 ``analyze(args) -> Report`` and append a Command. ``analyze`` should set
@@ -304,6 +305,7 @@ def build_parser() -> argparse.ArgumentParser:
         cmd.add_arguments(p)
         _common(p)
         p.set_defaults(analyze=cmd.analyze)
+    sub.add_parser("mcp", help="run a Model Context Protocol server on stdio so coding agents can call blastradius")
     return parser
 
 
@@ -321,6 +323,10 @@ ISSUE_HINT = f"this is a bug in blastradius {__version__}; please report it at h
 
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
+    if args.command == "mcp":
+        from .mcp import serve
+
+        return serve()
     try:
         config = Config() if args.no_config else Config.load(args.config)
         config.ignore.extend(args.ignore)
