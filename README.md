@@ -318,8 +318,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for how to add a rule. False positives ar
 
 ## Roadmap
 
-- Argo CD / Flux live-state diff instead of base-branch rendering
-- More provider catalogs (Oracle, Alibaba, Cloudflare)
+- Argo CD / Flux live-state diff instead of base-branch rendering (#3)
 
 ## License
 

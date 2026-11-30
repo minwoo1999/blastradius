@@ -23,7 +23,7 @@
 - Markdown injection: backticks, links and HTML in resource addresses, policy Sids, titles, evidence and the AI summary are neutralized in PR comments.
 - `--explain`: findings are sent as delimited, untrusted data the model is told not to follow, and redirects to another host are refused so the API key stays with the configured endpoint.
 
-## Unreleased
+## 0.3.0
 
 - Cloudflare in the Terraform catalogs: R2 buckets, D1 databases, Workers KV namespaces and queues are `TF001` data loss; zones, load balancers, Worker routes and scripts, tunnels and Spectrum apps are `TF003` downtime; `cloudflare_dns_record` (provider v5) joins `cloudflare_record` as a DNS record (#1).
 - Oracle Cloud (OCI) in the Terraform catalogs: Autonomous Database, DB systems, MySQL/PostgreSQL DB systems, NoSQL tables, Object Storage buckets, block and boot volumes, file systems, vaults and keys are `TF001`; instances, OKE clusters and node pools, load balancers, public IPs, VCNs, subnets, gateways and DNS zones are `TF003`; `oci_dns_rrset` / `oci_dns_record` are DNS records.
