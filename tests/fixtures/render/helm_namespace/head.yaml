@@ -1,0 +1,60 @@
+# Minimized from `helm template rel prometheus --version 23.0.0 --namespace eval`
+# (prometheus-community/helm-charts, Apache-2.0; see README.md). The alertmanager subchart now writes the namespace.
+apiVersion: v1
+kind: Service
+metadata:
+  name: rel-alertmanager
+  labels:
+    helm.sh/chart: alertmanager-0.33.1
+    app.kubernetes.io/name: alertmanager
+    app.kubernetes.io/instance: rel
+  namespace: eval
+spec:
+  type: ClusterIP
+  ports:
+  - port: 9093
+    targetPort: http
+    protocol: TCP
+    name: http
+  selector:
+    app.kubernetes.io/name: alertmanager
+    app.kubernetes.io/instance: rel
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: rel-alertmanager
+  labels:
+    helm.sh/chart: alertmanager-0.33.1
+    app.kubernetes.io/name: alertmanager
+    app.kubernetes.io/instance: rel
+  namespace: eval
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: alertmanager
+      app.kubernetes.io/instance: rel
+  serviceName: rel-alertmanager-headless
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: alertmanager
+        app.kubernetes.io/instance: rel
+    spec:
+      containers:
+      - name: alertmanager
+        image: quay.io/prometheus/alertmanager:v0.25.0
+        ports:
+        - name: http
+          containerPort: 9093
+          protocol: TCP
+  volumeClaimTemplates:
+  - metadata:
+      name: storage
+    spec:
+      accessModes:
+      - ReadWriteOnce
+      resources:
+        requests:
+          storage: 2Gi

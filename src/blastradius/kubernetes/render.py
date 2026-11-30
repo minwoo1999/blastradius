@@ -19,6 +19,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from .loader import parse_manifests
+from .objects import CLUSTER_SCOPED_KINDS, DEFAULT_NAMESPACE
 
 DEFAULT_BASE_REFS = ("origin/HEAD", "main")
 KUSTOMIZATION_FILES = ("kustomization.yaml", "kustomization.yml", "Kustomization")
@@ -145,7 +146,22 @@ def _render_helm(chart: Path, opts: RenderOptions, release: str, values: list[Pa
         cmd += ["--set", s]
     if opts.namespace:
         cmd += ["--namespace", opts.namespace]
-    return parse_manifests(_run(cmd), label)
+    return in_release_namespace(parse_manifests(_run(cmd), label), opts.namespace or DEFAULT_NAMESPACE)
+
+
+def in_release_namespace(docs: list[dict], namespace: str) -> list[dict]:
+    """Place namespaced objects without metadata.namespace in the release namespace, as Helm does on install.
+
+    Charts mix both spellings, and a chart (or one of its subcharts) can start writing the namespace out
+    explicitly in a new version. Left alone, such an object would look deleted from "default" and created in
+    the release namespace, although Helm updates it in place.
+    """
+    for doc in docs:
+        meta = doc.get("metadata")
+        if doc.get("kind") in CLUSTER_SCOPED_KINDS or not isinstance(meta, dict) or meta.get("namespace"):
+            continue
+        meta["namespace"] = namespace
+    return docs
 
 
 # ---------------------------------------------------------------- entry point

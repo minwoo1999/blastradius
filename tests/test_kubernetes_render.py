@@ -161,6 +161,30 @@ def test_helm_commands(repo, monkeypatch):
     assert any("extra.yaml" in n and "skipped" in n for n in notes)
 
 
+def test_helm_objects_without_namespace_land_in_the_release_namespace(repo, monkeypatch, capsys):
+    """prometheus 22.7.0 -> 23.0.0: a subchart starts writing metadata.namespace. Helm updates the objects in
+    place, so this must not look like a StatefulSet and Service deleted from "default" (K8S002, K8S003)."""
+    put(repo, "charts/prometheus/Chart.yaml")
+    commit(repo)
+    chart = str(repo / "charts/prometheus")
+    side = {True: (FIXTURES / "helm_namespace/head.yaml").read_text(),
+            False: (FIXTURES / "helm_namespace/base.yaml").read_text()}
+    Fake(monkeypatch, reply=lambda cmd: side[cmd[3] == chart])
+    base, head, _ = render_pair(RenderOptions(helm="charts/prometheus", namespace="eval", release="rel"))
+    assert {d["metadata"]["namespace"] for d in base + head} == {"eval"}
+    assert main(["kubernetes", "--helm", "charts/prometheus", "--namespace", "eval", "--release", "rel",
+                 "--format", "json"]) == 0
+    assert '"findings": []' in capsys.readouterr().out
+
+
+def test_helm_namespace_fill_skips_cluster_scoped_and_defaults_to_default():
+    docs = [{"kind": "ClusterRole", "metadata": {"name": "r"}},
+            {"kind": "ConfigMap", "metadata": {"name": "c"}},
+            {"kind": "ConfigMap", "metadata": {"name": "d", "namespace": "other"}}]
+    out = render.in_release_namespace(docs, "default")
+    assert [d["metadata"].get("namespace") for d in out] == [None, "default", "other"]
+
+
 def test_helm_release_override_and_outside_values(repo, monkeypatch, tmp_path):
     put(repo, "c/Chart.yaml")
     commit(repo)
