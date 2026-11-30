@@ -204,6 +204,17 @@ With `sarif: true` the action also writes a SARIF 2.1.0 file. Upload it yourself
 
 Findings have no line numbers, so each alert points at line 1 of the plan file (or the `head` manifests in kubernetes mode) and names the resource address. Fingerprints are built from the rule id, address and title, so an unchanged finding stays one alert across pushes. Severities map to `error` (critical, high), `warning` (medium) and `note` (low, info); security findings also carry a `security-severity` score. From the command line: `blastradius terraform plan.json --format sarif -o blastradius.sarif`.
 
+## Docker
+
+For CI systems without Python, and for agents that run MCP servers in containers:
+
+```bash
+docker run --rm -v "$PWD:/work" ghcr.io/minwoo1999/blastradius terraform plan.json --fail-on high
+docker run --rm -i -v "$PWD:/work" ghcr.io/minwoo1999/blastradius mcp      # MCP server on stdio
+```
+
+Images are published for `linux/amd64` and `linux/arm64` on every release (`latest`, `X.Y`, `X.Y.Z`) and run as a non-root user.
+
 ## GitLab CI and Atlantis
 
 Any CI that can run a command can use the CLI.
