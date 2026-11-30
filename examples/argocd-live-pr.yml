@@ -38,5 +38,7 @@ jobs:
           mode: kubernetes
           base: live.yaml
           base-live: "true"
+          # With the ServerSideApply=true sync option, name Argo CD's field manager (docs/gitops.md).
+          # field-manager: argocd-controller
           head: head.yaml
           fail-on: high
