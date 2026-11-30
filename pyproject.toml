@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "iac-blastradius"
-version = "0.6.0"
+version = "0.7.0"
 description = "Find what an infrastructure change can break before you merge it: data loss, downtime, failed applies and security widening in Terraform plans, CloudFormation change sets, Pulumi previews and Kubernetes manifest diffs."
 readme = "README.md"
 requires-python = ">=3.10"

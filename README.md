@@ -34,6 +34,8 @@ blastradius · kubernetes · 1 update
            - Deployment/shop/checkout pod labels: {"app.kubernetes.io/name":"checkout"}
 ```
 
+**How accurate is it?** On 90 real Helm chart upgrades and 20 public Terraform plans, 32 of 33 decided findings were true (precision 0.97, up from 0.48 before the fixes the evaluation found); recall is not measured. Method, corpus and every label: [docs/evaluation.md](docs/evaluation.md).
+
 ## Why another tool?
 
 | | Plan/diff commenters (tfcmt, TF-via-PR) | Static scanners (Checkov, tfsec, kube-linter) | **blastradius** |
@@ -235,7 +237,7 @@ Catch a risky manifest change before it leaves your machine. Add to `.pre-commit
 ```yaml
 repos:
   - repo: https://github.com/minwoo1999/blastradius
-    rev: v0.6.0
+    rev: v0.7.0
     hooks:
       - id: blastradius-k8s          # staged manifests vs HEAD
         args: [--fail-on, high]      # default; any blastradius option works (--ignore, --config, ...)
