@@ -1,0 +1,43 @@
+# blastradius on GitLab merge requests: Terraform plan -> one sticky MR note.
+#
+# Needs a CI/CD variable GITLAB_TOKEN (masked, protected off for MR pipelines):
+# a project access token with the `api` scope. Add your cloud credentials the way
+# you already do for `terraform plan` (OIDC id_tokens, CI variables, ...).
+
+stages: [plan, review]
+
+variables:
+  TF_IN_AUTOMATION: "true"
+
+plan:
+  stage: plan
+  image:
+    name: hashicorp/terraform:1.9
+    entrypoint: [""]
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+      changes: ["**/*.tf", "**/*.tfvars"]
+  script:
+    - terraform init -input=false
+    - terraform plan -input=false -out=plan.out
+    - terraform show -json plan.out > plan.json
+  artifacts:
+    paths: [plan.json]
+    expire_in: 1 day
+
+blastradius:
+  stage: review
+  image: python:3.12   # not -slim: the pip install below needs git
+  needs: [plan]
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+      changes: ["**/*.tf", "**/*.tfvars"]
+  script:
+    - pip install --quiet "iac-blastradius @ git+https://github.com/minwoo1999/blastradius@v0.3.0"
+    # Write the report first and fail the job afterwards, so the note is posted either way.
+    - blastradius terraform plan.json --format markdown --output report.md --fail-on high || status=$?
+    - python ci/post_mr_note.py report.md   # copy examples/gitlab/post_mr_note.py to ci/
+    - exit ${status:-0}
+  artifacts:
+    when: always
+    paths: [report.md]
