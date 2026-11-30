@@ -73,6 +73,8 @@ RULES: list[tuple[str, str, str]] = [
     ("PUL012", "security", "Public exposure (TF012 checks on Pulumi inputs)"),
     ("PUL013", "security", "Encryption disabled or removed (TF013 checks on Pulumi inputs)"),
     ("PUL014", "reliability", "Audit logging stopped, Multi-AZ / HA off (TF014 checks on Pulumi inputs)"),
+    ("BR001", "data-loss", "Protected resource changed: a resource matched by a protect entry in .blastradius.yml is deleted or replaced (other categories for create/update)"),
+    ("BR002", "security", "Change not allowed by policy: a change matched by a deny entry in .blastradius.yml"),
 ]
 
 
