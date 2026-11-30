@@ -1,0 +1,422 @@
+# Hand labels for findings in the evaluation corpus, keyed by report.fingerprint (rule id, address, title).
+# label: tp (the change really fails, loses data, interrupts traffic or widens access as the finding says),
+#        fp (it does not), debatable (accurate, but whether it matters depends on intent or context).
+# fixed_by: commit that removed a false positive; its label stays so a regression shows up as a known FP.
+# Optional per-case override: cases: {<case id>: {label: ..., why: ...}}.
+labels:
+  bcc4cc1bade42af99509324ab57a8d98f3454495f2b5274f251dd512aef53959:
+    label: "tp"
+    rule: "K8S001"
+    address: "Deployment/eval/rel-kube-state-metrics"
+    title: "Deployment pod selector cannot be changed in place; apply will be rejected"
+    why: "prometheus chart README 'To 15.0': the kube-state-metrics Deployment selector changes; delete it with --cascade=orphan before upgrading"
+    seen_in: ["prometheus-15@14.12.0..15.0.0"]
+  4f8df76fc1db10ed9b40b59bbea105d4f3eabcb82a6e24e60b1be4efbfd3530b:
+    label: "tp"
+    rule: "K8S001"
+    address: "Deployment/eval/rel-prometheus-server"
+    title: "Deployment pod selector cannot be changed in place; apply will be rejected"
+    why: "prometheus chart README 'To 21.0' (selector labels renamed) and 'To 22.0' (app.kubernetes.io/version removed from the selector): delete the Deployment before upgrading"
+    seen_in: ["prometheus-21@20.2.1..21.0.0", "prometheus-21@21.1.2..22.0.0"]
+  66ac58f8bf447179b0173994270aa06c55b2dc8aa2cc29ae9d57c9358032bc22:
+    label: "tp"
+    rule: "K8S001"
+    address: "Deployment/eval/rel-redis-ha-haproxy"
+    title: "Deployment pod selector cannot be changed in place; apply will be rejected"
+    why: "argo-cd chart README '9.1.0': with redis-ha the haproxy Deployment selector changes and the upgrade is rejected as immutable"
+    seen_in: ["argo-cd-9.1-redis-ha@9.0.6..9.1.0"]
+  41e9835947632a073db0527a6e37510d5de8820a7f2b4b9b9cb8fdb025729dfb:
+    label: "fp"
+    rule: "K8S001"
+    address: "Job/default/rel-create-user"
+    title: "Job pod template, selector, completions or completionMode cannot be changed in place; apply will be rejected"
+    why: "Helm hook (post-install,post-upgrade, delete policy before-hook-creation,hook-succeeded): Helm deletes and recreates it on every run, so the pod template is never patched in place"
+    fixed_by: dcf3d67
+    seen_in: ["airflow@1.21.0..1.22.0"]
+  1c4faf0f875fbb97436afc49921068b81eb7e742ff771ba6db45b18f135b6fd8:
+    label: "fp"
+    rule: "K8S001"
+    address: "Job/default/rel-minio-post-job"
+    title: "Job pod template, selector, completions or completionMode cannot be changed in place; apply will be rejected"
+    why: "Helm hook (post-install,post-upgrade, delete policy hook-succeeded,before-hook-creation): Helm deletes and recreates it on every run, so the pod template is never patched in place"
+    fixed_by: dcf3d67
+    seen_in: ["minio-minor@5.3.0..5.4.0"]
+  e12081b6b28fccb21ee60288343082f585e3bf7b86734c18743438bd94cdf898:
+    label: "fp"
+    rule: "K8S001"
+    address: "Job/default/rel-run-airflow-migrations"
+    title: "Job pod template, selector, completions or completionMode cannot be changed in place; apply will be rejected"
+    why: "Helm hook (post-install,post-upgrade, delete policy before-hook-creation,hook-succeeded): Helm deletes and recreates it on every run, so the pod template is never patched in place"
+    fixed_by: dcf3d67
+    seen_in: ["airflow@1.21.0..1.22.0"]
+  6d2a8d08a002d585920a28b6fd57af0f2dde91a2c471c137918a693e01ecf6b4:
+    label: "fp"
+    rule: "K8S001"
+    address: "Job/eval/gatekeeper-update-crds-hook"
+    title: "Job pod template, selector, completions or completionMode cannot be changed in place; apply will be rejected"
+    why: "Helm hook (pre-install,pre-upgrade, delete policy hook-succeeded,before-hook-creation): Helm deletes and recreates it on every run, so the pod template is never patched in place"
+    fixed_by: dcf3d67
+    seen_in: ["gatekeeper@3.23.0..3.23.1"]
+  d78209956e8d48e75ad793eedc15511dcdea1c40e42ed67d220730c7caf8254f:
+    label: "fp"
+    rule: "K8S001"
+    address: "Job/eval/gatekeeper-update-namespace-label"
+    title: "Job pod template, selector, completions or completionMode cannot be changed in place; apply will be rejected"
+    why: "Helm hook (post-install, delete policy hook-succeeded,before-hook-creation): Helm deletes and recreates it on every run, so the pod template is never patched in place"
+    fixed_by: dcf3d67
+    seen_in: ["gatekeeper@3.23.0..3.23.1"]
+  caf189b559ef624116ed00ea801a01026bbbe1ad18a93ad9cfb5540dd050bb39:
+    label: "fp"
+    rule: "K8S001"
+    address: "Job/eval/longhorn-post-upgrade"
+    title: "Job pod template, selector, completions or completionMode cannot be changed in place; apply will be rejected"
+    why: "Helm hook (post-upgrade, delete policy hook-succeeded,before-hook-creation): Helm deletes and recreates it on every run, so the pod template is never patched in place"
+    fixed_by: dcf3d67
+    seen_in: ["longhorn@1.12.2..1.13.0"]
+  d3c6e18586bed7ed765b4aa7580919ddb60124d32d53892cd56aaaa1dbb651bc:
+    label: "fp"
+    rule: "K8S001"
+    address: "Job/eval/longhorn-pre-upgrade"
+    title: "Job pod template, selector, completions or completionMode cannot be changed in place; apply will be rejected"
+    why: "Helm hook (pre-upgrade, delete policy hook-succeeded,before-hook-creation,hook-failed): Helm deletes and recreates it on every run, so the pod template is never patched in place"
+    fixed_by: dcf3d67
+    seen_in: ["longhorn@1.12.2..1.13.0"]
+  564c2602c2ed7819e1852cb1c22d2c3a09e2576aadb081b99524b7e60475fbf1:
+    label: "fp"
+    rule: "K8S001"
+    address: "Job/eval/longhorn-uninstall"
+    title: "Job pod template, selector, completions or completionMode cannot be changed in place; apply will be rejected"
+    why: "Helm hook (pre-delete, delete policy before-hook-creation,hook-succeeded): Helm deletes and recreates it on every run, so the pod template is never patched in place"
+    fixed_by: dcf3d67
+    seen_in: ["longhorn@1.12.2..1.13.0"]
+  05f6f5d95fc52ea289412f83709874eef5a0d78e8da250ae2f09d5cb4c3565d1:
+    label: "fp"
+    rule: "K8S001"
+    address: "Job/eval/rel-argocd-redis-secret-init"
+    title: "Job pod template, selector, completions or completionMode cannot be changed in place; apply will be rejected"
+    why: "Helm hook (pre-install,pre-upgrade, delete policy before-hook-creation): Helm deletes and recreates it on every run, so the pod template is never patched in place"
+    fixed_by: dcf3d67
+    seen_in: ["argo-cd-9.1-redis-ha@9.0.6..9.1.0", "argo-cd-minor@10.19.1..10.20.0", "argo-cd@9.7.1..10.0.0"]
+  3a9e614986808bf34b6c86f83fd8c234a06b17c7ee96475a59e378891af4d6e1:
+    label: "fp"
+    rule: "K8S001"
+    address: "Job/eval/rel-cert-manager-startupapicheck"
+    title: "Job pod template, selector, completions or completionMode cannot be changed in place; apply will be rejected"
+    why: "Helm hook (post-install, delete policy before-hook-creation,hook-succeeded): Helm deletes and recreates it on every run, so the pod template is never patched in place"
+    fixed_by: dcf3d67
+    seen_in: ["cert-manager-patch@v1.21.2..v1.21.3", "cert-manager@v1.20.5..v1.21.0"]
+  4794aa8668b10de4abd6a385c0fe80ed6bb98903e3084583bb85d3b25bdfe0c4:
+    label: "fp"
+    rule: "K8S001"
+    address: "Job/eval/rel-ingress-nginx-admission-create"
+    title: "Job pod template, selector, completions or completionMode cannot be changed in place; apply will be rejected"
+    why: "Helm hook (pre-install,pre-upgrade, delete policy before-hook-creation,hook-succeeded): Helm deletes and recreates it on every run, so the pod template is never patched in place"
+    fixed_by: dcf3d67
+    seen_in: ["ingress-nginx@4.14.5..4.15.0", "ingress-nginx@4.15.0..4.15.1"]
+  04aa027dfc5301733a4554f82971d28f397de2270d16bad822a714c15cacef0f:
+    label: "fp"
+    rule: "K8S001"
+    address: "Job/eval/rel-ingress-nginx-admission-patch"
+    title: "Job pod template, selector, completions or completionMode cannot be changed in place; apply will be rejected"
+    why: "Helm hook (post-install,post-upgrade, delete policy before-hook-creation,hook-succeeded): Helm deletes and recreates it on every run, so the pod template is never patched in place"
+    fixed_by: dcf3d67
+    seen_in: ["ingress-nginx@4.14.5..4.15.0", "ingress-nginx@4.15.0..4.15.1"]
+  76da9f99fa6037914dc6576c08e69e57480c19d648dc491b83a02073cd9d232c:
+    label: "fp"
+    rule: "K8S001"
+    address: "Job/eval/rel-kube-prometheus-stack-admission-create"
+    title: "Job pod template, selector, completions or completionMode cannot be changed in place; apply will be rejected"
+    why: "Helm hook (pre-install,pre-upgrade, delete policy before-hook-creation,hook-succeeded): Helm deletes and recreates it on every run, so the pod template is never patched in place"
+    fixed_by: dcf3d67
+    seen_in: ["kube-prometheus-stack-57@56.21.4..57.0.0", "kube-prometheus-stack-patch@94.2.1..94.2.2", "kube-prometheus-stack@93.11.1..94.0.0"]
+  68b4e9b27ac8eaf82eab931b1357693b506328cea6e2da801419cb4e1f95187f:
+    label: "fp"
+    rule: "K8S001"
+    address: "Job/eval/rel-kube-prometheus-stack-admission-patch"
+    title: "Job pod template, selector, completions or completionMode cannot be changed in place; apply will be rejected"
+    why: "Helm hook (post-install,post-upgrade, delete policy before-hook-creation,hook-succeeded): Helm deletes and recreates it on every run, so the pod template is never patched in place"
+    fixed_by: dcf3d67
+    seen_in: ["kube-prometheus-stack-57@56.21.4..57.0.0", "kube-prometheus-stack-patch@94.2.1..94.2.2", "kube-prometheus-stack@93.11.1..94.0.0"]
+  ee3d0d23fa61d8fddda423e6a25ebaf781637a9e8adb618a396931d1691909de:
+    label: "fp"
+    rule: "K8S001"
+    address: "Job/eval/rel-kyverno-migrate-resources"
+    title: "Job pod template, selector, completions or completionMode cannot be changed in place; apply will be rejected"
+    why: "Helm hook (post-upgrade, delete policy unset, so before-hook-creation): Helm deletes and recreates it on every run, so the pod template is never patched in place"
+    fixed_by: dcf3d67
+    seen_in: ["kyverno@3.9.2..3.10.0"]
+  37f79d517e7de4d1f97ad9d8f8775c075712dfae63f3c4e79915603d6928d2ed:
+    label: "fp"
+    rule: "K8S001"
+    address: "Job/eval/rel-kyverno-rm-webhooks"
+    title: "Job pod template, selector, completions or completionMode cannot be changed in place; apply will be rejected"
+    why: "Helm hook (pre-delete, delete policy before-hook-creation,hook-succeeded,hook-failed): Helm deletes and recreates it on every run, so the pod template is never patched in place"
+    fixed_by: dcf3d67
+    seen_in: ["kyverno@3.9.2..3.10.0"]
+  8385bce7346ee47563a45dccdaaeeeb53c13765e145f930f8a883f9ef9d2d7b9:
+    label: "fp"
+    rule: "K8S001"
+    address: "Job/eval/rel-kyverno-scale-to-zero"
+    title: "Job pod template, selector, completions or completionMode cannot be changed in place; apply will be rejected"
+    why: "Helm hook (pre-delete, delete policy before-hook-creation,hook-succeeded,hook-failed): Helm deletes and recreates it on every run, so the pod template is never patched in place"
+    fixed_by: dcf3d67
+    seen_in: ["kyverno@3.9.2..3.10.0"]
+  bcbb5e03dc1025ec5bd04dbcde58faf9c7fa9e4767c5ecd730920121aa709dd5:
+    label: "fp"
+    rule: "K8S001"
+    address: "Job/eval/rel-velero-upgrade-crds"
+    title: "Job pod template, selector, completions or completionMode cannot be changed in place; apply will be rejected"
+    why: "Helm hook (pre-install,pre-upgrade,pre-rollback, delete policy before-hook-creation,hook-succeeded): Helm deletes and recreates it on every run, so the pod template is never patched in place"
+    fixed_by: dcf3d67
+    seen_in: ["velero@11.4.0..12.0.0"]
+  3323ce870f64502b368a79e9d200e3d8f704c73a4a2106fedc9493fa92ac9615:
+    label: "tp"
+    rule: "K8S001"
+    address: "StatefulSet/eval/rel-mysql"
+    title: "StatefulSet fields outside replicas/template/updateStrategy cannot be changed in place; apply will be rejected"
+    why: "bitnami mysql README 'To 12.0.0': StatefulSet serviceName moves to the headless Service, an immutable field; delete the StatefulSet with --cascade=false"
+    seen_in: ["mysql-12@11.1.20..12.0.0"]
+  47356d9010075e71b978f6002851deb41e36c56360282e2fd5ec0567fefefbd1:
+    label: "tp"
+    rule: "K8S001"
+    address: "StatefulSet/eval/rel-vector"
+    title: "StatefulSet fields outside replicas/template/updateStrategy cannot be changed in place; apply will be rejected"
+    why: "vector chart release vector-0.62.0: 'unintentionally lowercases the app.kubernetes.io/component selector label, causing Kubernetes to reject updates'; 0.62.1 changes it back, which a release installed at 0.62.0 cannot apply either"
+    seen_in: ["vector@0.61.0..0.62.0", "vector@0.62.0..0.62.1"]
+  e3112469649f02d17e2bd9b5713f779b94256e6d9c7fd1be528b162800bcbd61:
+    label: "fp"
+    rule: "K8S002"
+    address: "StatefulSet/default/rel-alertmanager"
+    title: "StatefulSet is deleted; its claims are left orphaned"
+    why: "the prometheus 23.0.0 alertmanager/pushgateway subcharts start writing metadata.namespace; namespace-less objects were keyed as 'default', so an in-place update looked like delete + create"
+    fixed_by: 6a015bf
+    seen_in: ["prometheus-23@22.7.0..23.0.0"]
+  1106c25d8bd27f184647c36f5c8d5da717dd5db9b25ec6cfa8516bbb8a6ac4d7:
+    label: "fp"
+    rule: "K8S003"
+    address: "Deployment/default/rel-prometheus-pushgateway"
+    title: "Deployment is deleted; traffic it serves stops"
+    why: "the prometheus 23.0.0 alertmanager/pushgateway subcharts start writing metadata.namespace; namespace-less objects were keyed as 'default', so an in-place update looked like delete + create"
+    fixed_by: 6a015bf
+    seen_in: ["prometheus-23@22.7.0..23.0.0"]
+  f59d8d6bc89ec1b690d041aa2d5e55d60612a4b4f0e8b229678f87ae4967cc15:
+    label: "fp"
+    rule: "K8S003"
+    address: "Service/default/rel-alertmanager"
+    title: "Service is deleted; traffic it serves stops"
+    why: "the prometheus 23.0.0 alertmanager/pushgateway subcharts start writing metadata.namespace; namespace-less objects were keyed as 'default', so an in-place update looked like delete + create"
+    fixed_by: 6a015bf
+    seen_in: ["prometheus-23@22.7.0..23.0.0"]
+  0b22fd2d9db9928da59bda7016c0bb4e26f6ed3706f6de0905848eebf2b3d5d3:
+    label: "fp"
+    rule: "K8S003"
+    address: "Service/default/rel-alertmanager-headless"
+    title: "Service is deleted; traffic it serves stops"
+    why: "the prometheus 23.0.0 alertmanager/pushgateway subcharts start writing metadata.namespace; namespace-less objects were keyed as 'default', so an in-place update looked like delete + create"
+    fixed_by: 6a015bf
+    seen_in: ["prometheus-23@22.7.0..23.0.0"]
+  179087b03813db74679331a2b98895a7fd7ff4fc8e45013f0308637954e9835f:
+    label: "fp"
+    rule: "K8S003"
+    address: "Service/default/rel-prometheus-pushgateway"
+    title: "Service is deleted; traffic it serves stops"
+    why: "the prometheus 23.0.0 alertmanager/pushgateway subcharts start writing metadata.namespace; namespace-less objects were keyed as 'default', so an in-place update looked like delete + create"
+    fixed_by: 6a015bf
+    seen_in: ["prometheus-23@22.7.0..23.0.0"]
+  5880fca5e7a258107ae5228e7f02bc175dab2a34cd45ac46e073b9bfc2a8e17d:
+    label: "fp"
+    rule: "K8S003"
+    address: "StatefulSet/default/rel-alertmanager"
+    title: "StatefulSet is deleted; traffic it serves stops"
+    why: "the prometheus 23.0.0 alertmanager/pushgateway subcharts start writing metadata.namespace; namespace-less objects were keyed as 'default', so an in-place update looked like delete + create"
+    fixed_by: 6a015bf
+    seen_in: ["prometheus-23@22.7.0..23.0.0"]
+  7ee72e9304cac161aa83070a0a0b0e0447a4a8c20635c382d8779694320323e4:
+    label: "tp"
+    rule: "K8S011"
+    address: "ClusterRole/longhorn-csi-secret-role"
+    title: "ClusterRole gains read access to Secrets"
+    why: "longhorn 1.13.0 adds a ClusterRole granting get on every Secret in the cluster, bound to longhorn-csi-service-account: a real widening, intended upstream"
+    seen_in: ["longhorn@1.12.2..1.13.0"]
+  aeca859bfbefeb53f357d3215899f5a53f11bda314de83a60536544f2ad4296c:
+    label: "debatable"
+    rule: "K8S011"
+    address: "ClusterRole/longhorn-role"
+    title: "ClusterRole gains wildcard (*) permissions"
+    why: "the new * verbs cover only new longhorn.io and groupsnapshot.storage.k8s.io resources; the role already had * on CRDs, PVs and storage classes, so the effective widening is small"
+    seen_in: ["longhorn@1.12.2..1.13.0"]
+  f27eec414b7f09fbacc9e96dcafb32077ac20418957334e7fac2a68687f04758:
+    label: "fp"
+    rule: "K8S012"
+    address: "NetworkPolicy/eval/rel-kafka-broker"
+    title: "NetworkPolicy is deleted; pod traffic is no longer restricted by it"
+    why: "kafka defaults to broker.replicaCount 0, so the deleted broker NetworkPolicy selected no pods in base or head; 32.4.0 simply stops rendering it. Not fixed: needs a design decision (see docs/evaluation.md)"
+    seen_in: ["kafka-minor@32.3.14..32.4.0"]
+  6cd6c22b9d89719453ad8a4d3c4ed35dbffc58cfe891e3c28269d3dac1183772:
+    label: "tp"
+    rule: "TF001"
+    address: "aws_db_instance.primary"
+    title: "Database will be destroyed and recreated (data loss)"
+    why: "plan replaces the database (delete, then create); hand-written plan in the tirith examples"
+    seen_in: ["tf:tirith-block-destroy"]
+  5f72071d3a457c0d1fe76417d8b26fab81a096d8b78d4e354ff6ab94727184e7:
+    label: "tp"
+    rule: "TF001"
+    address: "aws_s3_bucket.example_bucket_replace"
+    title: "S3 bucket will be destroyed and recreated (data loss)"
+    why: "bucket renamed, so a new bucket is created and the old one destroyed with its objects (or the destroy fails if it is not empty, force_destroy is unset)"
+    seen_in: ["tf:plan-analyzer-replace-cbd"]
+  fcc2b0b5fa5c704ebed0469311bddd18243658477f572d864a38cd9c3cb1dfb3:
+    label: "tp"
+    rule: "TF001"
+    address: "azurerm_storage_account.legacy"
+    title: "Storage account will be destroyed (data loss)"
+    why: "storage account deleted with whatever it holds"
+    seen_in: ["tf:tfplan2md-comprehensive-demo"]
+  1d5886519d830b56ea830ac38ad7b4323dd2f6fc358e9fd547291a017f2a76ce:
+    label: "tp"
+    rule: "TF001"
+    address: "google_sql_database_instance.blue"
+    title: "Cloud SQL instance will be destroyed (data loss)"
+    why: "Cloud SQL instance deleted (the blue side of a blue/green switch); its data goes with it"
+    seen_in: ["tf:manning-book-ch09-plan"]
+  bfc05ee44168e4abcdaade4484c0819732010f447bf93b6ce0e8cbdc820fa5f1:
+    label: "tp"
+    rule: "TF003"
+    address: "azurerm_linux_web_app.deleted_web"
+    title: "Web app will be deleted"
+    why: "web app deleted, it stops serving"
+    seen_in: ["tf:tfplan2md-148-compact-collection-diffs"]
+  555cfe63f9b354782cae2e937a448e3abd40e8ada77e7e19b98bffd61cc2e002:
+    label: "tp"
+    rule: "TF003"
+    address: "module.network.azurerm_subnet.db"
+    title: "Subnet will be replaced (traffic interruption)"
+    why: "address_prefixes change forces subnet replacement, destroy first; anything attached to it loses connectivity"
+    seen_in: ["tf:tfplan2md-comprehensive-demo"]
+  b2760fe3d42a7f7113f8346928e073bd2301f7de48fa5e98b5f69c18119c5fd5:
+    label: "tp"
+    rule: "TF003"
+    address: "module.network.azurerm_virtual_network.decom"
+    title: "Virtual network will be deleted"
+    why: "virtual network deleted"
+    seen_in: ["tf:tfplan2md-comprehensive-demo"]
+  60d5f2616a771119f95f2ffd2daa5c98a802fd6e7cbf6b217b713b4f0d3cfb11:
+    label: "tp"
+    rule: "TF004"
+    address: "azapi_resource.app_registration"
+    title: "azapi_resource will be destroyed"
+    why: "resource deleted, reported at low"
+    seen_in: ["tf:tfplan2md-102-sensitive-info-exposure"]
+  5c283520b92d7dfc0755bfe28decf7bd480600a1902486f0d41eaf3a46c26f85:
+    label: "tp"
+    rule: "TF004"
+    address: "azuread_app_role_assignment.deleted_role"
+    title: "azuread_app_role_assignment will be destroyed"
+    why: "app role assignment deleted, reported at low"
+    seen_in: ["tf:tfplan2md-124-azuread-app-role-assignment"]
+  2ea676d34e263f08640fae5adc69efa4be04c6acc78a133e1c60dcc604101fcb:
+    label: "tp"
+    rule: "TF004"
+    address: "azurerm_firewall_application_rule_collection.app_rules_delete"
+    title: "azurerm_firewall_application_rule_collection will be destroyed"
+    why: "firewall rule collection deleted, reported at low"
+    seen_in: ["tf:tfplan2md-firewall-application-rules-demo"]
+  6d6e2adb463d3d3f490c920ec2326535217b56c8d2d6d8f44f54c5de30593415:
+    label: "tp"
+    rule: "TF004"
+    address: "example_resource.api"
+    title: "example_resource will be destroyed and recreated"
+    why: "plan replaces it (destroy first); synthetic resource type in the tfplan2md demo"
+    seen_in: ["tf:tfplan2md-138-inline-relevant-attributes"]
+  644794a2fcc8cb07d918566897644f87cbbda168650ca0fc57983f0361639a01:
+    label: "tp"
+    rule: "TF004"
+    address: "example_resource.kv"
+    title: "example_resource will be destroyed and recreated"
+    why: "plan replaces it (destroy first); synthetic resource type in the tfplan2md demo"
+    seen_in: ["tf:tfplan2md-138-inline-relevant-attributes"]
+  b544d910ed2c2f6ea049a26631b58c365ac391b618712e3f51f05867bb86a313:
+    label: "tp"
+    rule: "TF004"
+    address: "example_resource.logs"
+    title: "example_resource will be destroyed and recreated"
+    why: "plan replaces it (destroy first); synthetic resource type in the tfplan2md demo"
+    seen_in: ["tf:tfplan2md-138-inline-relevant-attributes"]
+  5b2197a209dab563277b68dcf26d9b3ad6fbeef43f9eca524514e81d561c33b7:
+    label: "tp"
+    rule: "TF004"
+    address: "example_resource.source"
+    title: "example_resource will be destroyed and recreated"
+    why: "plan replaces it (destroy first); synthetic resource type in the tfplan2md demo"
+    seen_in: ["tf:tfplan2md-138-inline-relevant-attributes"]
+  0f9e8853ea1c976ad30c5b5ab004ca40c04a8f24713f867ab2e0f7e597cc663e:
+    label: "tp"
+    rule: "TF004"
+    address: "example_resource.web"
+    title: "example_resource will be destroyed and recreated"
+    why: "plan replaces it (destroy first); synthetic resource type in the tfplan2md demo"
+    seen_in: ["tf:tfplan2md-138-inline-relevant-attributes"]
+  ec6e56722660691c0d0717d5dec80d4c18bff9dba443316bfc6534d21c0d2bcd:
+    label: "tp"
+    rule: "TF004"
+    address: "module.network.azurerm_network_security_group.app"
+    title: "azurerm_network_security_group will be destroyed and recreated"
+    why: "security_rule change forces NSG replacement, destroy first: the subnet runs without the rules for a while"
+    seen_in: ["tf:tfplan2md-comprehensive-demo"]
+  702cbd521437fb8d50d68246e6259d175bc80dbdbcfacc6757d66da20cbee5c9:
+    label: "tp"
+    rule: "TF004"
+    address: "module.security.azurerm_role_assignment.obsolete"
+    title: "azurerm_role_assignment will be destroyed"
+    why: "role assignment deleted, reported at low"
+    seen_in: ["tf:tfplan2md-comprehensive-demo"]
+  197820a1e6f63c6bd92896acb69bfba1af5cff541c7047fd96b3202e0c6097c6:
+    label: "tp"
+    rule: "TF004"
+    address: "module.sql.azapi_resource.sql_delete"
+    title: "azapi_resource will be destroyed"
+    why: "the delete is real, but the azapi resource is a Microsoft.Sql/servers/databases database: severity is understated (TF001 does not look at azapi_resource.type)"
+    seen_in: ["tf:tfplan2md-111-azapi-output-values"]
+  329e8efd83b9c97a633263686bb993ebd37ee9c4b5658fff3ae9edb71537a66a:
+    label: "tp"
+    rule: "TF004"
+    address: "review_object.deleted"
+    title: "review_object will be destroyed"
+    why: "plan deletes it; synthetic resource type in the tfplan2md demo"
+    seen_in: ["tf:tfplan2md-148-compact-collection-diffs"]
+  e71756965fd3a40a91a8cea35283a1873f3901cf384205bce0ce9335c8d5230f:
+    label: "tp"
+    rule: "TF004"
+    address: "review_object.large_deleted"
+    title: "review_object will be destroyed"
+    why: "plan deletes it; synthetic resource type in the tfplan2md demo"
+    seen_in: ["tf:tfplan2md-148-compact-collection-diffs"]
+  e25017d2f8ef0c2f73558503f641345b8d8714c6e93391404f832e8e55057407:
+    label: "tp"
+    rule: "TF004"
+    address: "review_object.replaced"
+    title: "review_object will be destroyed and recreated"
+    why: "zones change forces replacement (destroy first); synthetic resource type in the tfplan2md demo"
+    seen_in: ["tf:tfplan2md-148-compact-collection-diffs"]
+  7546bb5797ab0b01a2f36d1b8ec3775527d82b7d452fb8362f4bbde42de06cc7:
+    label: "tp"
+    rule: "TF004"
+    address: "review_object.secret_whole_deleted"
+    title: "review_object will be destroyed"
+    why: "plan deletes it; synthetic resource type in the tfplan2md demo"
+    seen_in: ["tf:tfplan2md-148-compact-collection-diffs"]
+  8810f482e995941a3f2225a1e5f4440735df0ac49ebf7e897e3116eaa8dca1f0:
+    label: "tp"
+    rule: "TF012"
+    address: "aws_redshift_cluster.r1"
+    title: "Database becomes reachable from the internet"
+    why: "created with publicly_accessible true (AWS provider default before 6.0, no subnet group so the default VPC)"
+    seen_in: ["tf:terraform-aws-pricing-all-resources"]
+  cfdf5dd84237e84a85cf3447f55da74b91e1c24cc36ebd41a60588e6ebb42173:
+    label: "tp"
+    rule: "TF012"
+    address: "aws_redshift_cluster.r2"
+    title: "Database becomes reachable from the internet"
+    why: "created with publicly_accessible true (AWS provider default before 6.0, no subnet group so the default VPC)"
+    seen_in: ["tf:terraform-aws-pricing-all-resources"]
