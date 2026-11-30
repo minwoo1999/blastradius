@@ -154,3 +154,102 @@ def test_rabbitmq_cluster_severity_follows_the_statefulset_override(override, se
     f = only_one(deleted(cr("rabbitmq.com/v1beta1", "RabbitmqCluster", spec=spec)))
     assert f.severity == severity
     assert f.evidence[-1].endswith(evidence) and "spec.persistence.storage: 20Gi" in f.evidence
+
+
+# ---------------------------------------------------------------- volumes kept unless told otherwise
+
+KAFKA = "kafka.strimzi.io/v1beta2"
+
+
+def pool(name: str, cluster: str = "db", **storage: object) -> dict:
+    return cr(KAFKA, "KafkaNodePool", name, metadata={"labels": {"strimzi.io/cluster": cluster}},
+              spec={"replicas": 3, "roles": ["broker"], "storage": {"type": "persistent-claim", "size": "1Ti",
+                                                                     **storage}})
+
+
+@pytest.mark.parametrize("storage, severity", [
+    ({}, Severity.HIGH),
+    ({"deleteClaim": False}, Severity.HIGH),
+    ({"deleteClaim": True}, Severity.CRITICAL),
+    ({"type": "jbod", "volumes": [{"id": 0, "type": "persistent-claim", "size": "1Ti"},
+                                  {"id": 1, "type": "persistent-claim", "size": "1Ti", "deleteClaim": True}]},
+     Severity.CRITICAL),
+])
+def test_strimzi_node_pool_deletion_follows_delete_claim(storage, severity):
+    f = only_one(deleted(pool("brokers", **storage)))
+    assert f.severity == severity
+
+
+def test_strimzi_kafka_deletion_reads_the_node_pools_of_that_cluster():
+    kafka = cr(KAFKA, "Kafka", spec={"kafka": {"listeners": []}})
+    keep = pool("a")
+    purge = pool("b", deleteClaim=True)
+    other = pool("c", cluster="other", deleteClaim=True)
+    assert only_one(deleted(kafka, keep, other)).severity == Severity.HIGH
+    f = only_one(deleted(kafka, keep, purge, other))
+    assert f.severity == Severity.CRITICAL and f.evidence == ["deleteClaim: true in KafkaNodePool/a/b"]
+
+
+def test_strimzi_kafka_with_legacy_cluster_storage_delete_claim():
+    legacy = cr(KAFKA, "Kafka", spec={"kafka": {"storage": {"type": "persistent-claim", "size": "1Ti",
+                                                           "deleteClaim": True}}})
+    assert only_one(deleted(legacy)).severity == Severity.CRITICAL
+    retained = copy.deepcopy(legacy)
+    retained["spec"]["kafka"]["storage"]["deleteClaim"] = False
+    assert only_one(deleted(retained)).severity == Severity.HIGH
+
+
+def test_strimzi_topic_deletion_is_high_unless_unmanaged():
+    topic = cr(KAFKA, "KafkaTopic", "orders", metadata={"labels": {"strimzi.io/cluster": "db"}},
+               spec={"partitions": 12, "replicas": 3})
+    f = only_one(deleted(topic))
+    assert f.severity == Severity.HIGH and "messages are deleted" in f.title
+    assert "cluster: db" in f.evidence and "spec.partitions: 12" in f.evidence
+    topic["metadata"]["annotations"] = {"strimzi.io/managed": "false"}
+    f = only_one(deleted(topic))
+    assert f.severity == Severity.LOW and "kept" in f.title
+
+
+def test_mysql_innodbcluster_deletion_leaves_the_volumes():
+    f = only_one(deleted(cr("mysql.oracle.com/v2", "InnoDBCluster", spec={"instances": 3})))
+    assert f.severity == Severity.HIGH and "left behind" in f.title and f.evidence == ["spec.instances: 3"]
+
+
+def test_mongodb_community_deletion_leaves_the_volumes():
+    obj = cr("mongodbcommunity.mongodb.com/v1", "MongoDBCommunity", spec={"members": 3, "type": "ReplicaSet"})
+    f = only_one(deleted(obj))
+    assert f.severity == Severity.HIGH and "persistent volumes remain" in f.detail
+
+
+@pytest.mark.parametrize("api_version, kind, finalizer", [
+    ("pxc.percona.com/v1", "PerconaXtraDBCluster", "percona.com/delete-pxc-pvc"),
+    ("psmdb.percona.com/v1", "PerconaServerMongoDB", "percona.com/delete-psmdb-pvc"),
+    ("psmdb.percona.com/v1", "PerconaServerMongoDB", "delete-psmdb-pvc"),
+])
+def test_percona_severity_follows_the_delete_pvc_finalizer(api_version, kind, finalizer):
+    pods = "percona.com/delete-pods-in-order"
+    safe = cr(api_version, kind, metadata={"finalizers": [pods]})
+    f = only_one(deleted(safe))
+    assert f.severity == Severity.HIGH and f.evidence == [f"metadata.finalizers: {pods}"]
+    purge = cr(api_version, kind, metadata={"finalizers": [pods, finalizer]})
+    f = only_one(deleted(purge))
+    assert f.severity == Severity.CRITICAL and f.evidence == [f"metadata.finalizers: {finalizer}"]
+    assert only_one(deleted(cr(api_version, kind))).evidence == ["metadata.finalizers: (none)"]
+
+
+def test_unrelated_percona_finalizer_does_not_count():
+    obj = cr("pxc.percona.com/v1", "PerconaXtraDBCluster", metadata={"finalizers": ["percona.com/delete-ssl"]})
+    assert only_one(deleted(obj)).severity == Severity.HIGH
+
+
+def test_updating_a_catalog_resource_without_rejected_fields_is_silent():
+    for (group, kind) in CATALOG:
+        obj = cr(f"{group}/v1", kind, spec={"instances": 1})
+        assert analyze([obj], [with_spec(obj, instances=3)]).findings == []
+
+
+def test_every_catalog_deletion_finding_is_complete():
+    for (group, kind), entry in CATALOG.items():
+        [f] = deleted(cr(f"{group}/v1", kind))
+        assert f.category == "data-loss" and f.title.startswith(entry.noun) and "\n" not in f.title
+        assert f.detail and f.remediation and f.evidence
