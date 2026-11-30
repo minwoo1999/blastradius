@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from ...model import Finding, Severity
+from ..catalog import lookup
 from ..paths import ABSENT, describe, describe_all, describe_paths, diff, get, parse_quantity
 from .base import Context, finding
 
@@ -192,4 +193,24 @@ def check(ctx: Context) -> Iterator[Finding]:
             )
 
 
-RULES = (check,)
+def check_custom(ctx: Context) -> Iterator[Finding]:
+    """Changes to operator custom resources that the operator's admission webhook rejects (catalog.py)."""
+    for pair in ctx.updated():
+        entry = lookup(pair.key)
+        if entry is None or entry.rejection is None:
+            continue
+        assert pair.base is not None and pair.head is not None
+        evidence = entry.rejection.find(pair.base, pair.head)
+        if not evidence:
+            continue
+        yield finding(
+            RULE_ID, Severity.HIGH, "apply-failure", pair.address,
+            f"{entry.noun} {entry.rejection.what} cannot be changed this way; the operator rejects the apply",
+            detail=(f"The admission webhook of the operator behind {pair.kind} refuses this change. kubectl "
+                    "apply, Helm and GitOps controllers fail with an admission error, and a Helm upgrade stops "
+                    "part-way, leaving the release in a failed state."),
+            evidence=evidence, remediation=entry.rejection.remediation,
+        )
+
+
+RULES = (check, check_custom)

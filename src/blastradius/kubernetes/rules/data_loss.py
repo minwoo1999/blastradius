@@ -1,10 +1,11 @@
-"""K8S002: deletions that destroy stored data."""
+"""K8S002: deletions that destroy stored data (built-in kinds here, operator custom resources in catalog.py)."""
 
 from __future__ import annotations
 
 from collections.abc import Iterator
 
 from ...model import Finding, Severity
+from ..catalog import CATALOG, lookup
 from ..objects import ObjectPair
 from ..paths import get
 from .base import Context, finding
@@ -50,13 +51,15 @@ def _pv(ctx: Context, pair: ObjectPair) -> Finding:
 
 
 def _namespace(ctx: Context, pair: ObjectPair) -> Finding:
-    inside = [k for k in ctx.base_in_namespace(pair.key.name)]
+    inside = ctx.base_in_namespace(pair.key.name)
+    stateful = [k for k in inside if (k.group, k.kind) in CATALOG]
     return finding(
         RULE_ID, Severity.CRITICAL, CATEGORY, pair.address,
         f"Namespace is deleted; everything in it is deleted too ({len(inside)} object(s) in the base manifests)",
         detail=("Deleting a namespace cascades to every object inside it, including PersistentVolumeClaims, "
                 "Secrets and objects created outside these manifests."),
-        evidence=[f"objects in namespace {pair.key.name}: {len(inside)}"] + _sample(inside),
+        evidence=[f"objects in namespace {pair.key.name}: {len(inside)}"] + _sample(inside)
+        + ([f"stateful custom resources in the namespace: {len(stateful)}"] + _sample(stateful) if stateful else []),
         remediation="Do not delete the namespace as part of this change; move or remove its workloads "
                     "explicitly first. " + _KEEP,
     )
@@ -94,6 +97,14 @@ def _statefulset(ctx: Context, pair: ObjectPair) -> Finding:
     )
 
 
+def _custom(ctx: Context, pair: ObjectPair) -> Finding:
+    entry = lookup(pair.key)
+    assert entry is not None and pair.base is not None
+    a = entry.assess(pair.key, pair.base, ctx.base)
+    return finding(RULE_ID, a.severity, CATEGORY, pair.address, f"{entry.noun} is deleted; {a.outcome}",
+                   detail=a.detail, evidence=a.evidence, remediation=entry.remediation + " " + _KEEP)
+
+
 HANDLERS = {
     "PersistentVolumeClaim": _pvc,
     "PersistentVolume": _pv,
@@ -104,8 +115,11 @@ HANDLERS = {
 
 
 def check(ctx: Context) -> Iterator[Finding]:
-    for pair in ctx.deleted(*HANDLERS):
-        yield HANDLERS[pair.kind](ctx, pair)
+    for pair in ctx.deleted():
+        if lookup(pair.key) is not None:
+            yield _custom(ctx, pair)
+        elif pair.kind in HANDLERS:
+            yield HANDLERS[pair.kind](ctx, pair)
 
 
 RULES = (check,)
