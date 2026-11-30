@@ -30,3 +30,4 @@
 - Alibaba Cloud in the Terraform catalogs: ApsaraDB RDS, PolarDB, MongoDB, Redis/Memcache, Tablestore, OSS buckets, disks, NAS, KMS keys and log projects are `TF001`; ECS instances, ACK clusters and node pools, SLB/ALB/NLB, EIPs, VPCs, vSwitches, NAT gateways and DNS domains are `TF003`; `alicloud_alidns_record` / `alicloud_dns_record` are DNS records (#2).
 - pre-commit hooks `blastradius-k8s` (staged manifests against `HEAD`, including deleted files) and `blastradius-terraform` (staged plan JSON), via a new `blastradius-pre-commit` entry point (#4).
 - GitLab CI example (`examples/gitlab/`): Terraform plan job plus a blastradius job that keeps one sticky merge request note up to date through a standard-library script, tested against a fake notes API (#5).
+- Atlantis example (`examples/atlantis/`): server-side workflow that runs blastradius after `plan` and an image with blastradius installed (#5).

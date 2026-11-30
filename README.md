@@ -182,6 +182,13 @@ With `sarif: true` the action also writes a SARIF 2.1.0 file. Upload it yourself
 
 Findings have no line numbers, so each alert points at line 1 of the plan file (or the `head` manifests in kubernetes mode) and names the resource address. Fingerprints are built from the rule id, address and title, so an unchanged finding stays one alert across pushes. Severities map to `error` (critical, high), `warning` (medium) and `note` (low, info); security findings also carry a `security-severity` score. From the command line: `blastradius terraform plan.json --format sarif -o blastradius.sarif`.
 
+## GitLab CI and Atlantis
+
+Any CI that can run a command can use the CLI.
+
+- GitLab: [`examples/gitlab/.gitlab-ci.yml`](examples/gitlab/.gitlab-ci.yml) plans, runs blastradius and keeps one merge request note up to date with [`post_mr_note.py`](examples/gitlab/post_mr_note.py) (standard library only; needs a `GITLAB_TOKEN` project access token with `api` scope).
+- Atlantis: [`examples/atlantis/repos.yaml`](examples/atlantis/repos.yaml) adds a step after `plan`, so the findings appear in the plan comment and a high finding fails the plan. [`examples/atlantis/Dockerfile`](examples/atlantis/Dockerfile) puts blastradius into the Atlantis image.
+
 ## pre-commit
 
 Catch a risky manifest change before it leaves your machine. Add to `.pre-commit-config.yaml`:

@@ -1,0 +1,29 @@
+# Server-side Atlantis config (--repo-config=repos.yaml): run blastradius after every plan.
+# The text report lands in the plan comment Atlantis already posts on the pull request.
+#
+# - `$PLANFILE` and `$SHOWFILE` are set by Atlantis for custom steps.
+# - `output: show` on a run step needs Atlantis v0.28 or later.
+# - With --fail-on high the step fails on a high or critical finding, so the plan is marked
+#   failed and cannot be applied until the change is fixed. Drop --fail-on to only comment.
+# - --no-config: the pull request's own .blastradius.yml is not read, so a PR cannot silence
+#   its own findings. Keep ignores in a file on the Atlantis server and pass --config <path>.
+
+repos:
+  - id: /.*/
+    workflow: blastradius
+    # Or let repositories opt in from their own atlantis.yaml:
+    # allowed_workflows: [blastradius]
+    # allowed_overrides: [workflow]
+
+workflows:
+  blastradius:
+    plan:
+      steps:
+        - init
+        - plan
+        - run:
+            command: terraform show -json "$PLANFILE" > "$SHOWFILE"
+            output: hide
+        - run:
+            command: blastradius terraform "$SHOWFILE" --no-config --format text --fail-on high
+            output: show
