@@ -147,6 +147,10 @@ def test_kubernetes():
     live = call("analyze_kubernetes", {"base": "fixtures/kubernetes-live/live.yaml", "head": "fixtures/kubernetes-live/head.yaml",
                                        "base_live": True})
     assert "isError" not in live
+    ssa = call("analyze_kubernetes", {"base": "fixtures/kubernetes-live/ssa-live.yaml",
+                                      "head": "fixtures/kubernetes-live/ssa-head.yaml",
+                                      "base_live": True, "field_manager": "kustomize-controller", "fail_on": "high"})
+    assert "isError" not in ssa and ssa["structuredContent"]["blocked"] is False
 
 
 def test_cloudformation():

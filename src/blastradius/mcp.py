@@ -106,7 +106,10 @@ TOOLS: list[dict] = [
      "inputSchema": _schema({"base": {"type": "string", "description": "Manifests before the change: YAML file or directory."},
                              "head": {"type": "string", "description": "Manifests after the change: YAML file or directory."},
                              "base_live": {"type": "boolean",
-                                           "description": "base is a live export (kubectl get -o yaml, argocd app manifests --source live): server defaults are not reported as changes."}},
+                                           "description": "base is a live export (kubectl get -o yaml, argocd app manifests --source live): server defaults are not reported as changes."},
+                             "field_manager": {"type": "string",
+                                               "description": "With base_live: the server-side apply field manager that applies these manifests "
+                                                              "(argocd-controller, kustomize-controller ...). Auto-detected when omitted."}},
                             ["base", "head"])},
     {"name": "analyze_cloudformation",
      "description": "Review a CloudFormation or CDK change set (aws cloudformation describe-change-set --include-property-values JSON) "
@@ -189,7 +192,8 @@ def _command_args(tool: str, args: dict) -> tuple[str, argparse.Namespace]:
         return "cloudformation", argparse.Namespace(changeset=_check_path(_str(args, "path") or ""))
     base, head = _str(args, "base") or "", _str(args, "head") or ""
     live = _bool(args, "base_live")
-    return "kubernetes", argparse.Namespace(base=_check_path(base), head=_check_path(head), base_live=live)
+    return "kubernetes", argparse.Namespace(base=_check_path(base), head=_check_path(head), base_live=live,
+                                            field_manager=_str(args, "field_manager", required=False))
 
 
 def _one_line(text: object, limit: int = 300) -> str:
