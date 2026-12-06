@@ -1,0 +1,37 @@
+# GitHub Release 를 내면 PyPI(iac-blastradius)에 올린다. 비밀번호·토큰 없이 Trusted Publishing(OIDC)으로.
+# PyPI 쪽 설정(한 번): pypi.org → Your projects → Publishing → Add a pending publisher
+#   PyPI project: iac-blastradius · Owner: minwoo1999 · Repository: blastradius · Workflow: publish-pypi.yml · Environment: pypi
+name: publish-pypi
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install --upgrade build twine
+      - run: python -m build
+      - run: python -m twine check dist/*
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist/
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@release/v1
